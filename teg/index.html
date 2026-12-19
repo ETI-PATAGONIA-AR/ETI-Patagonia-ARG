@@ -318,7 +318,7 @@
   <header>
     <div class="brand">
       <span>🧭 TEG Patagonia</span>
-      <span class="badge">MAPA ANTIGUO · v3</span>
+      <span class="badge">MAPA ANTIGUO · v4</span>
     </div>
     <div class="row" style="flex:0 0 auto; gap:6px;">
       <button id="btn-calib" class="btn-ghost btn-sm hidden" title="Calibrar fichas">🎯 Calibrar</button>
@@ -384,16 +384,12 @@
         <div id="dice-display" class="dice-row"></div>
       </div>
 
-      <!-- Panel de avance post-conquista o reagrupación -->
+      <!-- Barra simple de traspaso clic a clic -->
       <div id="move-panel" class="move-panel hidden">
-        <div id="move-title" style="font-weight:800; color:var(--ink);"></div>
         <div class="row" style="align-items:center;">
-          <input id="move-slider" type="range" min="0" max="1" value="0" style="flex:2;" />
-          <strong id="move-count" style="flex:0 0 110px; text-align:center;">0 tropas</strong>
-        </div>
-        <div class="row">
-          <button id="btn-move-confirm" class="btn-ok btn-sm">Confirmar movimiento</button>
-          <button id="btn-move-cancel" class="btn-ghost btn-sm">Dejar así</button>
+          <div id="move-title" style="font-weight:800; color:var(--ink); flex:2;"></div>
+          <button id="btn-move-step" class="btn-ok btn-sm" style="flex:0 0 auto;">+1 Tropa</button>
+          <button id="btn-move-cancel" class="btn-ghost btn-sm" style="flex:0 0 auto;">Listo / Cambiar</button>
         </div>
       </div>
 
@@ -406,7 +402,8 @@
 
       <div class="controls-bar">
         <div class="row">
-          <button id="btn-next-phase" class="btn-ok">Avanzar Fase</button>
+          <button id="btn-mode-attack" class="btn-danger">⚔️ ATACAR</button>
+          <button id="btn-mode-regroup" class="btn-ok">🔄 REAGRUPAR</button>
           <button id="btn-end-turn" class="btn-warn">Terminar Turno</button>
         </div>
 
@@ -423,7 +420,7 @@
     </section>
   </main>
 
-  <footer>ETI Patagonia — TEG Patagonia v3 (Mapa Antiguo + Reagrupación + P2P)</footer>
+  <footer>ETI Patagonia — TEG Patagonia v4 (3 Botones + P2P)</footer>
 
   <script>
     const CONTINENTS = {
@@ -521,6 +518,7 @@
     let selectedCountry = null;
     let pendingRegroupTarget = null;
     let activeCardIdx = null;
+    let mode = 'reinforce';
 
     const $ = id => document.getElementById(id);
     const countryById = id => COUNTRIES.find(c => c.id === id);
@@ -777,6 +775,7 @@
               from: action.from,
               to: action.to,
               maxMove: Math.min(3, from.troops - 1),
+              moved: 0,
               owner: pid
             };
           }
@@ -784,38 +783,25 @@
           addLog(`🎲 ${cur.name} atacó ${countryById(action.to).name} (-${atkLoss} / -${defLoss})`);
         }
         broadcastState();
-      } else if (action.type === 'ADVANCE_TROOPS') {
+      } else if (action.type === 'ADVANCE_STEP') {
         const adv = state.pendingAdvance;
         if (!adv || adv.owner !== pid) return;
         const from = state.board[adv.from], to = state.board[adv.to];
-        const qty = Math.max(0, Math.min(Number(action.amount) || 0, adv.maxMove, from.troops - 1));
-        if (qty > 0) {
-          from.troops -= qty;
-          to.troops += qty;
-          addLog(`🚩 ${cur.name} avanzó ${qty} ejército(s) de ${countryById(adv.from).name} a ${countryById(adv.to).name}`);
+        if (!from || !to || from.troops <= 1 || (adv.moved || 0) >= 3) return;
+        from.troops -= 1; to.troops += 1; adv.moved = (adv.moved || 0) + 1;
+        playTone(480, 0.06); broadcastState();
+      } else if (action.type === 'CLEAR_ADVANCE') {
+        if (state.pendingAdvance?.owner === pid) {
+          if (state.pendingAdvance.moved) addLog(`🚩 ${cur.name} avanzó ${state.pendingAdvance.moved} tropa(s) a ${countryById(state.pendingAdvance.to).name}`);
+          state.pendingAdvance = null; selectedCountry = null; broadcastState();
         }
-        state.pendingAdvance = null;
-        selectedCountry = null;
-        playTone(480, 0.08);
-        broadcastState();
-      } else if (action.type === 'REGROUP') {
-        if (state.phase !== 'regroup' || state.pendingAdvance) return;
+      } else if (action.type === 'REGROUP_STEP') {
+        if (state.pendingAdvance) return;
         const from = state.board[action.from], to = state.board[action.to];
         const fc = countryById(action.from);
-        const qty = Number(action.amount) || 0;
-        if (!from || !to || from.owner !== pid || to.owner !== pid || !fc.adj.includes(action.to)) return;
-        if (qty <= 0 || from.troops - qty < 1) return;
-        const edgeKey = [action.from, action.to].sort().join('->');
-        if (state.regroupedEdges.includes(edgeKey)) return;
-
-        from.troops -= qty;
-        to.troops += qty;
-        state.regroupedEdges.push(edgeKey);
-        selectedCountry = null;
-        pendingRegroupTarget = null;
-        addLog(`🔄 ${cur.name} reagrupó ${qty} ejército(s): ${countryById(action.from).name} → ${countryById(action.to).name}`);
-        playTone(540, 0.09);
-        broadcastState();
+        if (!from || !to || from.owner !== pid || to.owner !== pid || !fc.adj.includes(action.to) || from.troops <= 1) return;
+        from.troops -= 1; to.troops += 1;
+        playTone(540, 0.06); broadcastState();
       } else if (action.type === 'CARD') {
         if (state.pendingAdvance) return;
         const card = cur.cards[action.idx];
@@ -906,7 +892,8 @@
                 handleAction(cur.id, { type: 'ATTACK', from: c.id, to: target });
                 if (state.pendingAdvance) {
                   const amt = Math.min(state.pendingAdvance.maxMove, Math.floor((state.board[c.id].troops - 1) / 2));
-                  handleAction(cur.id, { type: 'ADVANCE_TROOPS', amount: amt });
+                  for (let k = 0; k < amt; k++) handleAction(cur.id, { type: 'ADVANCE_STEP' });
+                  handleAction(cur.id, { type: 'CLEAR_ADVANCE' });
                 }
                 attacks++;
               }
@@ -918,7 +905,7 @@
             if (me.owner === cur.id && me.troops >= 4 && !c.adj.some(a => state.board[a].owner !== cur.id)) {
               const ally = c.adj.find(a => state.board[a].owner === cur.id && state.board[a].adj.some(n => state.board[n].owner !== cur.id));
               if (ally) {
-                handleAction(cur.id, { type: 'REGROUP', from: c.id, to: ally, amount: me.troops - 1 });
+                for (let k = 0; k < me.troops - 1; k++) handleAction(cur.id, { type: 'REGROUP_STEP', from: c.id, to: ally });
                 break;
               }
             }
@@ -934,51 +921,28 @@
 
     function renderMovePanel(isMyTurn) {
       const panel = $('move-panel');
-      const cur = state.players[state.turnIdx];
-      if (!isMyTurn || state.status !== 'playing') {
-        panel.classList.add('hidden');
-        return;
-      }
-
+      if (!isMyTurn || state.status !== 'playing') { panel.classList.add('hidden'); return; }
       if (state.pendingAdvance) {
         const adv = state.pendingAdvance;
-        const fromCell = state.board[adv.from];
-        const maxAmt = Math.min(adv.maxMove, Math.max(0, fromCell.troops - 1));
         panel.classList.remove('hidden');
-        $('move-title').textContent = `🚩 Avanzar tras conquista: ${countryById(adv.from).name} → ${countryById(adv.to).name}`;
-        $('move-slider').min = 0;
-        $('move-slider').max = maxAmt;
-        if (Number($('move-slider').value) > maxAmt) $('move-slider').value = maxAmt;
-        $('move-count').textContent = `${$('move-slider').value} tropas`;
-        $('btn-move-cancel').textContent = 'No avanzar más';
-        $('btn-move-confirm').onclick = () => sendAction({ type: 'ADVANCE_TROOPS', amount: Number($('move-slider').value) });
-        $('btn-move-cancel').onclick = () => sendAction({ type: 'ADVANCE_TROOPS', amount: 0 });
+        $('move-title').textContent = `🚩 Conquista: ${countryById(adv.from).name} → ${countryById(adv.to).name} (movidas: ${adv.moved || 0}/3)`;
+        $('btn-move-step').disabled = !(state.board[adv.from].troops > 1 && (adv.moved || 0) < 3);
+        $('btn-move-step').onclick = () => sendAction({ type: 'ADVANCE_STEP' });
+        $('btn-move-cancel').textContent = 'Listo';
+        $('btn-move-cancel').onclick = () => sendAction({ type: 'CLEAR_ADVANCE' });
         return;
       }
-
-      if (state.phase === 'regroup' && selectedCountry && pendingRegroupTarget) {
-        const fromCell = state.board[selectedCountry];
-        const maxAmt = Math.max(0, fromCell.troops - 1);
+      if (mode === 'regroup' && selectedCountry && pendingRegroupTarget) {
         panel.classList.remove('hidden');
-        $('move-title').textContent = `🔄 Reagrupar ejércitos: ${countryById(selectedCountry).name} → ${countryById(pendingRegroupTarget).name}`;
-        $('move-slider').min = 1;
-        $('move-slider').max = Math.max(1, maxAmt);
-        if (Number($('move-slider').value) < 1 || Number($('move-slider').value) > maxAmt) {
-          $('move-slider').value = Math.min(1, maxAmt);
-        }
-        $('move-count').textContent = `${$('move-slider').value} tropas`;
-        $('btn-move-cancel').textContent = 'Cancelar';
-        $('btn-move-confirm').onclick = () => {
-          sendAction({ type: 'REGROUP', from: selectedCountry, to: pendingRegroupTarget, amount: Number($('move-slider').value) });
-        };
+        $('move-title').textContent = `🔄 Reagrupando: ${countryById(selectedCountry).name} → ${countryById(pendingRegroupTarget).name} (tocá el destino o "+1 Tropa")`;
+        $('btn-move-step').disabled = !(state.board[selectedCountry].troops > 1);
+        $('btn-move-step').onclick = () => sendAction({ type: 'REGROUP_STEP', from: selectedCountry, to: pendingRegroupTarget });
+        $('btn-move-cancel').textContent = 'Cambiar países';
         $('btn-move-cancel').onclick = () => { pendingRegroupTarget = null; render(); };
         return;
       }
-
       panel.classList.add('hidden');
     }
-
-    $('move-slider').oninput = () => {
       $('move-count').textContent = `${$('move-slider').value} tropas`;
     };
 
@@ -998,14 +962,19 @@
       const me = state.players.find(p => p.id === myId);
 
       $('turn-indicator').innerHTML = cur ? `<span class="dot" style="background:${cur.color}"></span>${cur.name}${isMyTurn ? ' (vos)' : ''}` : '-';
-      $('phase-badge').textContent = state.phase === 'reinforce' ? 'REFUERZO' : state.phase === 'attack' ? 'ATAQUE' : 'REAGRUPACIÓN';
+      if (!isMyTurn) mode = 'reinforce';
+      $('phase-badge').textContent = state.reinforcements > 0 ? 'REFUERZO' : mode === 'attack' ? 'ATAQUE' : mode === 'regroup' ? 'REAGRUPAR' : 'LISTO';
       $('phase-hint').textContent = state.pendingAdvance
-        ? 'Elegí cuántas tropas avanzar al país conquistado'
-        : state.phase === 'reinforce' ? 'Tocá tus países para sumar tropas'
-        : state.phase === 'attack' ? 'Tocá tu país → tocá un vecino enemigo'
-        : 'Tocá un país propio con ≥2 tropas → tocá un vecino propio';
-      $('reinforce-info').textContent = state.phase === 'reinforce' ? `+${state.reinforcements} tropas` : '';
-      $('btn-next-phase').disabled = !isMyTurn || !!state.pendingAdvance || (state.phase === 'reinforce' && state.reinforcements > 0);
+        ? 'Tocá "+1 Tropa" para avanzar y "Listo" para seguir'
+        : state.reinforcements > 0 ? 'Sumá tus refuerzos tocando tus países'
+        : mode === 'attack' ? 'ATACAR activo: tocá tu país → vecino enemigo'
+        : mode === 'regroup' ? 'REAGRUPAR activo: tocá origen → destino, luego clic en destino para pasar tropas'
+        : 'Elegí ATACAR, REAGRUPAR o Terminar Turno';
+      $('reinforce-info').textContent = state.reinforcements > 0 ? `+${state.reinforcements} tropas` : '';
+      $('btn-mode-attack').disabled = !isMyTurn || !!state.pendingAdvance || state.reinforcements > 0;
+      $('btn-mode-regroup').disabled = !isMyTurn || !!state.pendingAdvance || state.reinforcements > 0;
+      $('btn-mode-attack').style.outline = mode === 'attack' ? '3px solid #ffd166' : 'none';
+      $('btn-mode-regroup').style.outline = mode === 'regroup' ? '3px solid #ffd166' : 'none';
       $('btn-end-turn').disabled = !isMyTurn;
 
       renderMovePanel(isMyTurn);
@@ -1020,12 +989,12 @@
       let lines = '';
       if (selectedCountry && !state.pendingAdvance) {
         const sc = countryById(selectedCountry);
-        if (state.phase === 'attack') {
+        if (mode === 'attack') {
           lines = sc.adj.filter(a => state.board[a]?.owner !== myId).map(a => {
             const tc = countryById(a);
             return `<line class="attack-line" x1="${sc.x}" y1="${sc.y}" x2="${tc.x}" y2="${tc.y}" />`;
           }).join('');
-        } else if (state.phase === 'regroup') {
+        } else if (mode === 'regroup') {
           lines = sc.adj.filter(a => state.board[a]?.owner === myId).map(a => {
             const tc = countryById(a);
             return `<line class="regroup-line" x1="${sc.x}" y1="${sc.y}" x2="${tc.x}" y2="${tc.y}" />`;
@@ -1038,8 +1007,8 @@
         const owner = state.players.find(p => p.id === cell.owner);
         const fill = owner ? owner.color : '#6c757d';
         const sel = selectedCountry === c.id || state.pendingAdvance?.from === c.id || pendingRegroupTarget === c.id;
-        const isTarget = selectedCountry && !state.pendingAdvance && state.phase === 'attack' && countryById(selectedCountry).adj.includes(c.id) && cell.owner !== myId;
-        const isFriendly = (selectedCountry && !state.pendingAdvance && state.phase === 'regroup' && countryById(selectedCountry).adj.includes(c.id) && cell.owner === myId)
+        const isTarget = selectedCountry && !state.pendingAdvance && mode === 'attack' && countryById(selectedCountry).adj.includes(c.id) && cell.owner !== myId;
+        const isFriendly = (selectedCountry && !state.pendingAdvance && mode === 'regroup' && countryById(selectedCountry).adj.includes(c.id) && cell.owner === myId)
           || state.pendingAdvance?.to === c.id;
         return `
           <g class="node-group ${sel ? 'node-selected' : ''} ${isTarget ? 'node-target' : ''} ${isFriendly ? 'node-friendly' : ''}" data-cid="${c.id}">
@@ -1093,56 +1062,37 @@
     function onCountryClick(cid) {
       const cur = state.players[state.turnIdx];
       if (!cur || cur.id !== myId || state.status !== 'playing' || state.pendingAdvance) return;
-
       if (activeCardIdx !== null) {
-        if (state.board[cid].owner !== myId) {
-          sendAction({ type: 'CARD', idx: activeCardIdx, target: cid });
-          activeCardIdx = null;
+        if (state.board[cid].owner !== myId) { sendAction({ type: 'CARD', idx: activeCardIdx, target: cid }); activeCardIdx = null; }
+        return;
+      }
+      if (state.reinforcements > 0) {
+        if (state.board[cid].owner === myId) {
+          sendAction({ type: 'REINFORCE', countryId: cid });
+          if (state.reinforcements === 0) mode = 'attack';
         }
         return;
       }
-
-      if (state.phase === 'reinforce') {
-        if (state.board[cid].owner === myId && state.reinforcements > 0) {
-          sendAction({ type: 'REINFORCE', countryId: cid });
-        }
-      } else if (state.phase === 'attack') {
+      if (mode === 'attack') {
         if (!selectedCountry) {
-          if (state.board[cid].owner === myId && state.board[cid].troops >= 2) {
-            selectedCountry = cid; render();
-          }
-        } else if (selectedCountry === cid) {
-          selectedCountry = null; render();
-        } else if (state.board[cid].owner === myId && state.board[cid].troops >= 2) {
-          selectedCountry = cid; render();
-        } else {
-          sendAction({ type: 'ATTACK', from: selectedCountry, to: cid });
-        }
-      } else if (state.phase === 'regroup') {
+          if (state.board[cid].owner === myId && state.board[cid].troops >= 2) { selectedCountry = cid; render(); }
+        } else if (selectedCountry === cid) { selectedCountry = null; render(); }
+        else if (state.board[cid].owner === myId && state.board[cid].troops >= 2) { selectedCountry = cid; render(); }
+        else { sendAction({ type: 'ATTACK', from: selectedCountry, to: cid }); }
+      } else if (mode === 'regroup') {
         const cell = state.board[cid];
         if (!selectedCountry) {
-          if (cell.owner === myId && cell.troops >= 2) {
-            selectedCountry = cid; pendingRegroupTarget = null; render();
-          }
-        } else if (selectedCountry === cid) {
-          selectedCountry = null; pendingRegroupTarget = null; render();
-        } else if (cell.owner === myId && countryById(selectedCountry).adj.includes(cid)) {
-          const edgeKey = [selectedCountry, cid].sort().join('->');
-          if (state.regroupedEdges.includes(edgeKey)) {
-            addLog('Esa frontera ya se reagrupó en este turno.');
-            render();
-            return;
-          }
+          if (cell.owner === myId && cell.troops >= 2) { selectedCountry = cid; pendingRegroupTarget = null; render(); }
+        } else if (selectedCountry === cid) { selectedCountry = null; pendingRegroupTarget = null; render(); }
+        else if (cell.owner === myId && countryById(selectedCountry).adj.includes(cid)) {
           pendingRegroupTarget = cid;
-          $('move-slider').value = 1;
-          render();
-        } else if (cell.owner === myId && cell.troops >= 2) {
-          selectedCountry = cid; pendingRegroupTarget = null; render();
-        }
+          sendAction({ type: 'REGROUP_STEP', from: selectedCountry, to: cid });
+        } else if (cell.owner === myId && cell.troops >= 2) { selectedCountry = cid; pendingRegroupTarget = null; render(); }
       }
     }
 
-    $('btn-next-phase').onclick = () => sendAction({ type: 'NEXT_PHASE' });
+    $('btn-mode-attack').onclick = () => { selectedCountry = null; pendingRegroupTarget = null; mode = 'attack'; render(); };
+    $('btn-mode-regroup').onclick = () => { selectedCountry = null; pendingRegroupTarget = null; mode = 'regroup'; render(); };
     $('btn-end-turn').onclick = () => sendAction({ type: 'END_TURN' });
   </script>
 </body>
