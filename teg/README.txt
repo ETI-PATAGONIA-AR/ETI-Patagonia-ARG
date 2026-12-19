@@ -1,2 +1,2 @@
-TEG Patagonia v7 - Ajuste automático a la altura/ancho de PC (100dvh) y aviso de rotación en vertical móvil.
+TEG Patagonia v8 - Fix de ancho en celular horizontal y vertical + encaje en PC.
 Subir teg/index.html junto a teg/mapa-teg.svg.

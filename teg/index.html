@@ -142,10 +142,15 @@
     /* GAME */
     #game-view {
       width: 100%;
-      max-width: min(1400px, calc((100dvh - 205px) * 1000 / 610));
+      max-width: 1200px;
       display: flex;
       flex-direction: column;
       gap: 8px;
+    }
+    @media (min-width: 960px) and (min-height: 700px) {
+      #game-view {
+        max-width: min(1320px, calc((100dvh - 235px) * 1000 / 610));
+      }
     }
     .status-bar {
       background: linear-gradient(180deg, #fbf4e2 0%, #ead8af 100%);
@@ -197,13 +202,19 @@
     }
     @media (orientation: portrait) and (max-width: 760px) {
       .rotate-tip { display: block; }
-      #game-view { max-width: 100%; }
+      .map-frame { border-width: 2px; }
+      .node-text { font-size: 13px; }
     }
-    @media (max-height: 700px) and (orientation: landscape) {
-      header { padding: 6px 12px; }
-      footer { display: none; }
-      .log-box { max-height: 62px; }
-      .controls-bar { padding: 7px 10px; gap: 6px; }
+    @media (max-height: 540px) and (orientation: landscape) {
+      header { padding: 4px 10px; }
+      .badge { display: none; }
+      footer, .log-box, .rotate-tip { display: none; }
+      main { padding: 4px 6px; gap: 4px; }
+      #game-view { max-width: 100% !important; gap: 4px; }
+      .status-bar { padding: 4px 8px; font-size: 0.78rem; }
+      .controls-bar { padding: 5px 8px; gap: 5px; }
+      .controls-bar button { padding: 7px 8px; font-size: 0.8rem; }
+      .cards-tray { display: none; }
     }
     .map-inner {
       position: relative;
@@ -413,7 +424,7 @@
   <header>
     <div class="brand">
       <span>🧭 TEG Patagonia</span>
-      <span class="badge">MAPA ANTIGUO · v7</span>
+      <span class="badge">MAPA ANTIGUO · v8</span>
     </div>
     <div class="row" style="flex:0 0 auto; gap:6px;">
       <button id="btn-calib" class="btn-ghost btn-sm hidden" title="Calibrar fichas">🎯 Calibrar</button>
@@ -543,7 +554,7 @@
     </section>
   </main>
 
-  <footer>ETI Patagonia — TEG Patagonia v7 (Viewport Fit + Rotación Móvil + P2P)</footer>
+  <footer>ETI Patagonia — TEG Patagonia v8 (Responsive Real PC/Móvil + P2P)</footer>
 
   <script>
     const CONTINENTS = {
