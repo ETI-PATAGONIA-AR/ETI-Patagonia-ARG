@@ -1,1 +1,869 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TEG Patagonia — Estrategia Online</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: rgba(15, 23, 42, 0.95);
+      border-bottom: 1px solid #334155;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 800; letter-spacing: 0.4px; font-size: 1rem; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      background: #0284c7;
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .hidden { display: none !important; }
+    main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 16px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    h1, h2, h3 { margin: 0 0 10px; }
+    p { margin: 0 0 10px; color: var(--muted); font-size: 0.92rem; line-height: 1.45; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 120px; }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      color: #fff;
+      background: #0284c7;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-ok { background: var(--ok); color: #052e16; }
+    .btn-warn { background: var(--warn); color: #451a03; }
+    .btn-danger { background: var(--danger); }
+    .btn-ghost { background: var(--panel-2); color: var(--text); }
+    .btn-wa { background: #16a34a; color: #fff; }
+    .btn-sm { padding: 7px 10px; font-size: 0.82rem; }
+    .players-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+    .player-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.9rem;
+    }
+    .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 8px;
+      border: 2px solid #fff;
+    }
+    .code-box {
+      background: #0f172a;
+      border: 1px dashed var(--accent);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: var(--accent);
+      margin: 8px 0;
+    }
 
+    /* Game Layout */
+    #game-view {
+      width: 100%;
+      max-width: 1100px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .status-bar {
+      background: var(--panel);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.88rem;
+    }
+    .map-wrap {
+      background: radial-gradient(circle at center, #0c4a6e 0%, #0f172a 85%);
+      border: 1px solid #334155;
+      border-radius: 14px;
+      overflow: hidden;
+      width: 100%;
+      position: relative;
+    }
+    svg#world-map { width: 100%; height: auto; display: block; touch-action: manipulation; }
+    .country-path {
+      stroke: #0f172a;
+      stroke-width: 2.2;
+      cursor: pointer;
+      transition: filter 0.15s ease, stroke-width 0.15s ease;
+    }
+    .country-path:hover { filter: brightness(1.15); }
+    .country-selected { stroke: #facc15 !important; stroke-width: 4.5 !important; filter: brightness(1.2); }
+    .country-target { stroke: #fb7185 !important; stroke-width: 3.5 !important; stroke-dasharray: 6 3; }
+    .sea-link { stroke: rgba(255,255,255,0.38); stroke-width: 2; stroke-dasharray: 6 6; fill: none; pointer-events: none; }
+    .troop-badge { pointer-events: none; }
+    .troop-circle { stroke: #fff; stroke-width: 2; }
+    .troop-text { fill: #fff; font-weight: 800; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+    .country-label { fill: #f1f5f9; font-size: 11px; font-weight: 700; text-anchor: middle; pointer-events: none; text-shadow: 0 1px 3px #000; }
+
+    .controls-bar {
+      background: var(--panel);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cards-tray { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .priv-card {
+      min-width: 125px;
+      background: linear-gradient(145deg, #1e293b, #0f172a);
+      border: 2px solid #475569;
+      border-radius: 12px;
+      padding: 8px 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: center;
+      font-size: 0.78rem;
+    }
+    .priv-card.active { border-color: #facc15; box-shadow: 0 0 12px rgba(250,204,21,0.35); }
+    .priv-card .ico { font-size: 1.5rem; }
+    .priv-card .title { font-weight: 800; font-size: 0.82rem; }
+    .log-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 8px 10px;
+      max-height: 110px;
+      overflow-y: auto;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .log-box div { padding: 2px 0; border-bottom: 1px solid rgba(51,65,85,0.4); }
+    .dice-row { display: flex; align-items: center; gap: 6px; font-weight: 800; }
+    .die {
+      width: 28px; height: 28px;
+      border-radius: 6px;
+      background: #fff; color: #0f172a;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 0.95rem; font-weight: 900;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
+    .die.def { background: #fecaca; color: #7f1d1d; }
+    .die.atk { background: #bae6fd; color: #0c4a6e; }
+    footer { text-align: center; padding: 10px; color: var(--muted); font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🌍 TEG Patagonia</span>
+      <span class="badge">P2P + Bots</span>
+    </div>
+    <div class="row" style="flex:0 0 auto; gap:6px;">
+      <button id="btn-sound" class="btn-ghost btn-sm" title="Sonido">🔊</button>
+      <button id="btn-leave" class="btn-danger btn-sm hidden">Salir</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- LOBBY -->
+    <section id="lobby-view" class="card">
+      <h1>Sala de Estrategia</h1>
+      <p>Jugá online por enlace directo (WhatsApp / Foro) usando conexión directa P2P, o arrancá una partida rápida contra bots sin usar internet.</p>
+
+      <label for="inp-name">Tu apodo</label>
+      <input id="inp-name" type="text" maxlength="16" placeholder="Ej: Ale, Martín, Nico..." />
+
+      <div class="row" style="margin-top:12px;">
+        <button id="btn-solo" class="btn-ok">🤖 Jugar Solo vs Bots</button>
+        <button id="btn-host">🏠 Crear Sala Online</button>
+      </div>
+
+      <hr style="border:none; border-top:1px solid #334155; margin:16px 0;" />
+
+      <label for="inp-code">¿Te pasaron un código de sala?</label>
+      <div class="row">
+        <input id="inp-code" type="text" placeholder="Ej: TEG-4829" style="text-transform:uppercase;" />
+        <button id="btn-join" class="btn-warn" style="flex:0 0 130px;">Unirme</button>
+      </div>
+      <p id="lobby-msg" style="margin-top:10px; color:var(--accent); font-weight:600;"></p>
+    </section>
+
+    <!-- SALA DE ESPERA -->
+    <section id="waiting-view" class="card hidden">
+      <h2>Sala de Espera</h2>
+      <div id="room-code-display" class="code-box">TEG-0000</div>
+      <div class="row">
+        <button id="btn-wa" class="btn-wa">📲 Invitar por WhatsApp</button>
+        <button id="btn-copy" class="btn-ghost">📋 Copiar Link</button>
+      </div>
+
+      <label>Jugadores en la mesa</label>
+      <div id="waiting-players" class="players-list"></div>
+
+      <div id="host-controls" class="hidden" style="margin-top:10px;">
+        <div class="row">
+          <button id="btn-add-bot" class="btn-ghost btn-sm">+ Sumar Bot</button>
+          <button id="btn-start-game" class="btn-ok">🚀 Iniciar Partida</button>
+        </div>
+      </div>
+      <p id="client-wait-msg" class="hidden" style="margin-top:10px; text-align:center;">Esperando a que el Host inicie la partida...</p>
+    </section>
+
+    <!-- JUEGO -->
+    <section id="game-view" class="hidden">
+      <div class="status-bar">
+        <div>
+          <strong id="turn-indicator">Turno: -</strong>
+          <span id="phase-badge" class="badge" style="margin-left:6px;">REFUERZO</span>
+        </div>
+        <div id="reinforce-info" style="font-weight:700; color:var(--accent);"></div>
+        <div id="dice-display" class="dice-row"></div>
+      </div>
+
+      <div class="map-wrap">
+        <svg id="world-map" viewBox="0 0 900 460" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="controls-bar">
+        <div class="row">
+          <button id="btn-next-phase" class="btn-ok">Avanzar Fase</button>
+          <button id="btn-end-turn" class="btn-warn">Terminar Turno</button>
+        </div>
+
+        <div>
+          <div style="font-size:0.8rem; color:var(--muted); margin-bottom:4px; font-weight:700;">
+            Tus Cartas de Privilegio (tocá para activar):
+          </div>
+          <div id="cards-tray" class="cards-tray"></div>
+        </div>
+
+        <div id="players-bar" class="row" style="gap:6px;"></div>
+        <div id="log-box" class="log-box"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>ETI Patagonia — Prototipo TEG P2P v1</footer>
+
+  <script>
+    // ======= DATOS DEL MAPA (12 países de prueba, 3 continentes) =======
+    const CONTINENTS = {
+      america: { name: 'América', bonus: 2 },
+      euroafrica: { name: 'Europa/África', bonus: 2 },
+      asiaoceania: { name: 'Asia/Oceanía', bonus: 2 }
+    };
+
+    const COUNTRIES = [
+      // América
+      { id: 'alaska', name: 'Alaska', cont: 'america', x: 110, y: 115, path: 'M45,75 L165,70 L180,145 L65,160 Z', adj: ['usa', 'kamchatka'] },
+      { id: 'usa', name: 'EE.UU.', cont: 'america', x: 145, y: 205, path: 'M65,165 L215,155 L225,245 L85,250 Z', adj: ['alaska', 'brasil', 'europa'] },
+      { id: 'brasil', name: 'Brasil', cont: 'america', x: 205, y: 310, path: 'M135,255 L265,255 L275,355 L160,365 Z', adj: ['usa', 'argentina', 'africa'] },
+      { id: 'argentina', name: 'Argentina', cont: 'america', x: 185, y: 405, path: 'M145,370 L235,365 L210,445 L155,440 Z', adj: ['brasil', 'africa'] },
+      // Europa / África
+      { id: 'europa', name: 'Europa', cont: 'euroafrica', x: 430, y: 135, path: 'M350,80 L510,80 L520,190 L345,190 Z', adj: ['usa', 'africa', 'rusia'] },
+      { id: 'africa', name: 'África', cont: 'euroafrica', x: 435, y: 285, path: 'M345,205 L520,205 L505,365 L370,365 Z', adj: ['europa', 'brasil', 'argentina', 'medio_oriente'] },
+      { id: 'sudafrica', name: 'Sudáfrica', cont: 'euroafrica', x: 440, y: 405, path: 'M385,370 L495,370 L470,440 L405,440 Z', adj: ['africa', 'australia'] },
+      // Asia / Oceanía
+      { id: 'rusia', name: 'Rusia', cont: 'asiaoceania', x: 640, y: 120, path: 'M535,65 L755,65 L765,175 L535,175 Z', adj: ['europa', 'kamchatka', 'medio_oriente', 'china'] },
+      { id: 'kamchatka', name: 'Kamchatka', cont: 'asiaoceania', x: 825, y: 125, path: 'M770,70 L875,80 L870,175 L770,175 Z', adj: ['rusia', 'alaska', 'china'] },
+      { id: 'medio_oriente', name: 'M. Oriente', cont: 'asiaoceania', x: 590, y: 235, path: 'M535,185 L650,185 L645,285 L535,285 Z', adj: ['africa', 'rusia', 'china'] },
+      { id: 'china', name: 'China', cont: 'asiaoceania', x: 745, y: 245, path: 'M655,185 L835,185 L825,295 L655,295 Z', adj: ['rusia', 'kamchatka', 'medio_oriente', 'australia'] },
+      { id: 'australia', name: 'Australia', cont: 'asiaoceania', x: 750, y: 385, path: 'M675,335 L835,335 L825,435 L685,435 Z', adj: ['china', 'sudafrica'] }
+    ];
+
+    const SEA_LINKS = [
+      ['alaska', 'kamchatka'],
+      ['usa', 'europa'],
+      ['brasil', 'africa'],
+      ['argentina', 'africa'],
+      ['sudafrica', 'australia']
+    ];
+
+    const PRIVILEGE_CARDS = [
+      { type: 'bomb', title: 'Bombardeo', ico: '💣', desc: '-2 tropas a un rival' },
+      { type: 'reinforce', title: 'Refuerzo x3', ico: '🪖', desc: '+3 tropas ya' },
+      { type: 'shield', title: 'Escudo +1', ico: '🛡️', desc: '+1 defensa (1 ronda)' }
+    ];
+
+    const COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#06b6d4'];
+
+    // ======= ESTADO GLOBAL =======
+    let peer = null;
+    let conns = {};
+    let hostConn = null;
+    let isHost = false;
+    let isSolo = false;
+    let myId = localStorage.getItem('teg_pid') || ('p_' + Math.random().toString(36).slice(2, 8));
+    localStorage.setItem('teg_pid', myId);
+    let roomCode = '';
+    let soundOn = true;
+
+    let state = {
+      status: 'waiting',
+      players: [],
+      board: {},
+      turnIdx: 0,
+      phase: 'reinforce',
+      reinforcements: 0,
+      conqueredThisTurn: false,
+      lastDice: null,
+      logs: []
+    };
+
+    let selectedCountry = null;
+    let activeCardIdx = null;
+
+    // ======= UTILIDADES =======
+    const $ = id => document.getElementById(id);
+    const countryById = id => COUNTRIES.find(c => c.id === id);
+
+    function playTone(freq = 440, dur = 0.08, type = 'sine') {
+      if (!soundOn) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.08, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime + dur);
+      } catch {}
+    }
+
+    function addLog(msg) {
+      state.logs.unshift(msg);
+      if (state.logs.length > 25) state.logs.pop();
+    }
+
+    function showView(name) {
+      $('lobby-view').classList.toggle('hidden', name !== 'lobby');
+      $('waiting-view').classList.toggle('hidden', name !== 'waiting');
+      $('game-view').classList.toggle('hidden', name !== 'game');
+      $('btn-leave').classList.toggle('hidden', name === 'lobby');
+    }
+
+    function getMyName() {
+      const val = $('inp-name').value.trim() || 'Jugador';
+      localStorage.setItem('teg_name', val);
+      return val;
+    }
+
+    // ======= INICIALIZACIÓN =======
+    $('inp-name').value = localStorage.getItem('teg_name') || '';
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('sala')) {
+      $('inp-code').value = urlParams.get('sala').toUpperCase();
+      $('lobby-msg').textContent = 'Sala detectada en el link. Escribí tu apodo y tocá "Unirme".';
+    }
+
+    $('btn-sound').onclick = () => {
+      soundOn = !soundOn;
+      $('btn-sound').textContent = soundOn ? '🔊' : '🔇';
+    };
+
+    $('btn-leave').onclick = () => location.href = location.pathname;
+
+    // ======= RED P2P (PeerJS) =======
+    function broadcastState() {
+      render();
+      if (isHost && !isSolo) {
+        Object.values(conns).forEach(c => {
+          if (c.open) c.send({ type: 'STATE', state });
+        });
+      }
+    }
+
+    function sendAction(action) {
+      if (isHost || isSolo) {
+        handleAction(myId, action);
+      } else if (hostConn && hostConn.open) {
+        hostConn.send({ type: 'ACTION', playerId: myId, action });
+      }
+    }
+
+    function createRoomOnline() {
+      isHost = true; isSolo = false;
+      roomCode = 'TEG-' + Math.floor(1000 + Math.random() * 9000);
+      $('lobby-msg').textContent = 'Creando sala...';
+
+      peer = new Peer(roomCode);
+      peer.on('open', () => {
+        state = {
+          status: 'waiting',
+          players: [{ id: myId, name: getMyName(), color: COLORS[0], isHost: true, isBot: false, cards: [], shield: false }],
+          board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false, lastDice: null, logs: []
+        };
+        setupWaitingUI();
+        showView('waiting');
+      });
+      peer.on('connection', conn => {
+        conns[conn.peer] = conn;
+        conn.on('data', data => {
+          if (data.type === 'JOIN' && state.status === 'waiting') {
+            if (!state.players.find(p => p.id === data.id) && state.players.length < 6) {
+              const color = COLORS[state.players.length % COLORS.length];
+              state.players.push({ id: data.id, name: data.name, color, isHost: false, isBot: false, cards: [], shield: false });
+            }
+            broadcastState();
+          } else if (data.type === 'ACTION') {
+            handleAction(data.playerId, data.action);
+          }
+        });
+        conn.on('close', () => { delete conns[conn.peer]; });
+      });
+      peer.on('error', err => {
+        $('lobby-msg').textContent = 'Error P2P: ' + err.type;
+      });
+    }
+
+    function joinRoomOnline() {
+      const code = $('inp-code').value.trim().toUpperCase();
+      if (!code) { $('lobby-msg').textContent = 'Ingresá un código de sala.'; return; }
+      isHost = false; isSolo = false;
+      roomCode = code;
+      $('lobby-msg').textContent = 'Conectando a ' + code + '...';
+
+      peer = new Peer();
+      peer.on('open', () => {
+        hostConn = peer.connect(code);
+        hostConn.on('open', () => {
+          hostConn.send({ type: 'JOIN', id: myId, name: getMyName() });
+          setupWaitingUI();
+          showView('waiting');
+        });
+        hostConn.on('data', data => {
+          if (data.type === 'STATE') {
+            state = data.state;
+            if (state.status === 'playing' || state.status === 'finished') showView('game');
+            render();
+          }
+        });
+      });
+      peer.on('error', err => {
+        $('lobby-msg').textContent = 'No se pudo conectar: ' + err.type;
+      });
+    }
+
+    function startSoloMode() {
+      isHost = true; isSolo = true;
+      roomCode = 'LOCAL';
+      state = {
+        status: 'waiting',
+        players: [
+          { id: myId, name: getMyName(), color: COLORS[0], isHost: true, isBot: false, cards: [], shield: false },
+          { id: 'bot_1', name: '🤖 Bot Sur', color: COLORS[1], isHost: false, isBot: true, cards: [], shield: false },
+          { id: 'bot_2', name: '🤖 Bot Norte', color: COLORS[2], isHost: false, isBot: true, cards: [], shield: false }
+        ],
+        board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false, lastDice: null, logs: []
+      };
+      startGame();
+    }
+
+    function setupWaitingUI() {
+      $('room-code-display').textContent = roomCode;
+      $('host-controls').classList.toggle('hidden', !isHost);
+      $('client-wait-msg').classList.toggle('hidden', isHost);
+      const link = `${location.origin}${location.pathname}?sala=${roomCode}`;
+      $('btn-wa').onclick = () => {
+        const txt = encodeURIComponent(`¡Sumate a la partida de TEG Patagonia! Tocá acá para entrar: ${link}`);
+        window.open(`https://wa.me/?text=${txt}`, '_blank');
+      };
+      $('btn-copy').onclick = () => {
+        navigator.clipboard?.writeText(link);
+        $('btn-copy').textContent = '✅ ¡Copiado!';
+        setTimeout(() => $('btn-copy').textContent = '📋 Copiar Link', 1500);
+      };
+    }
+
+    $('btn-solo').onclick = startSoloMode;
+    $('btn-host').onclick = createRoomOnline;
+    $('btn-join').onclick = joinRoomOnline;
+    $('btn-add-bot').onclick = () => {
+      if (!isHost || state.players.length >= 6) return;
+      const n = state.players.length + 1;
+      state.players.push({ id: 'bot_' + n, name: '🤖 Bot ' + n, color: COLORS[(n - 1) % COLORS.length], isHost: false, isBot: true, cards: [], shield: false });
+      broadcastState();
+    };
+    $('btn-start-game').onclick = () => startGame();
+
+    // ======= MOTOR DEL JUEGO =======
+    function calcReinforcements(pid) {
+      const owned = COUNTRIES.filter(c => state.board[c.id]?.owner === pid);
+      let bonus = Math.max(3, Math.floor(owned.length / 2));
+      for (const [ck, cdata] of Object.entries(CONTINENTS)) {
+        const all = COUNTRIES.filter(c => c.cont === ck);
+        if (all.every(c => state.board[c.id]?.owner === pid)) bonus += cdata.bonus;
+      }
+      return bonus;
+    }
+
+    function drawCard(player) {
+      const tpl = PRIVILEGE_CARDS[Math.floor(Math.random() * PRIVILEGE_CARDS.length)];
+      player.cards.push({ ...tpl });
+    }
+
+    function startGame() {
+      if (state.players.length < 2) {
+        state.players.push({ id: 'bot_auto', name: '🤖 Bot Patagón', color: COLORS[1], isHost: false, isBot: true, cards: [], shield: false });
+      }
+      const shuffled = [...COUNTRIES].sort(() => Math.random() - 0.5);
+      shuffled.forEach((c, i) => {
+        const owner = state.players[i % state.players.length].id;
+        state.board[c.id] = { owner, troops: 3 };
+      });
+      state.players.forEach(p => { p.cards = []; drawCard(p); });
+      state.status = 'playing';
+      state.turnIdx = 0;
+      state.phase = 'reinforce';
+      state.reinforcements = calcReinforcements(state.players[0].id);
+      state.conqueredThisTurn = false;
+      state.lastDice = null;
+      state.logs = ['¡Comienza la partida! Turno de ' + state.players[0].name];
+      showView('game');
+      broadcastState();
+      maybeRunBot();
+    }
+
+    function handleAction(pid, action) {
+      const cur = state.players[state.turnIdx];
+      if (!cur || cur.id !== pid || state.status !== 'playing') return;
+
+      if (action.type === 'REINFORCE') {
+        if (state.phase !== 'reinforce' || state.reinforcements <= 0) return;
+        const cell = state.board[action.countryId];
+        if (!cell || cell.owner !== pid) return;
+        cell.troops += 1;
+        state.reinforcements -= 1;
+        playTone(520, 0.06);
+        if (state.reinforcements === 0) state.phase = 'attack';
+        broadcastState();
+      } else if (action.type === 'ATTACK') {
+        if (state.phase !== 'attack') return;
+        const from = state.board[action.from];
+        const to = state.board[action.to];
+        const fc = countryById(action.from);
+        if (!from || !to || from.owner !== pid || to.owner === pid || from.troops < 2 || !fc.adj.includes(action.to)) return;
+
+        const atkCount = Math.min(3, from.troops - 1);
+        const defCount = Math.min(3, to.troops);
+        const defPlayer = state.players.find(p => p.id === to.owner);
+
+        const atkDice = Array.from({ length: atkCount }, () => 1 + Math.floor(Math.random() * 6)).sort((a, b) => b - a);
+        const defDice = Array.from({ length: defCount }, () => 1 + Math.floor(Math.random() * 6) + (defPlayer?.shield ? 1 : 0)).sort((a, b) => b - a);
+        state.lastDice = { atk: atkDice, def: defDice };
+
+        let atkLoss = 0, defLoss = 0;
+        const pairs = Math.min(atkDice.length, defDice.length);
+        for (let i = 0; i < pairs; i++) {
+          if (atkDice[i] > defDice[i]) defLoss++; else atkLoss++;
+        }
+        from.troops -= atkLoss;
+        to.troops -= defLoss;
+        playTone(220, 0.12, 'sawtooth');
+
+        if (to.troops <= 0) {
+          to.owner = pid;
+          to.troops = 1;
+          from.troops = Math.max(1, from.troops - 1);
+          state.conqueredThisTurn = true;
+          addLog(`⚔️ ${cur.name} conquistó ${countryById(action.to).name}`);
+          checkVictory();
+        } else {
+          addLog(`🎲 ${cur.name} atacó ${countryById(action.to).name} (-${atkLoss} / -${defLoss})`);
+        }
+        broadcastState();
+      } else if (action.type === 'CARD') {
+        const card = cur.cards[action.idx];
+        if (!card) return;
+        if (card.type === 'reinforce') {
+          state.reinforcements += 3;
+          state.phase = 'reinforce';
+          addLog(`🪖 ${cur.name} jugó Refuerzo (+3 tropas)`);
+          cur.cards.splice(action.idx, 1);
+        } else if (card.type === 'shield') {
+          cur.shield = true;
+          addLog(`🛡️ ${cur.name} activó Escudo (+1 defensa)`);
+          cur.cards.splice(action.idx, 1);
+        } else if (card.type === 'bomb' && action.target) {
+          const t = state.board[action.target];
+          if (!t || t.owner === pid) return;
+          t.troops = Math.max(1, t.troops - 2);
+          addLog(`💣 ${cur.name} bombardeó ${countryById(action.target).name} (-2)`);
+          cur.cards.splice(action.idx, 1);
+        }
+        playTone(680, 0.14, 'triangle');
+        broadcastState();
+      } else if (action.type === 'NEXT_PHASE') {
+        if (state.phase === 'reinforce' && state.reinforcements === 0) state.phase = 'attack';
+        else if (state.phase === 'attack') state.phase = 'regroup';
+        broadcastState();
+      } else if (action.type === 'END_TURN') {
+        if (state.conqueredThisTurn && cur.cards.length < 5) {
+          drawCard(cur);
+          addLog(`🃏 ${cur.name} recibió una carta de privilegio`);
+        }
+        let tries = 0;
+        do {
+          state.turnIdx = (state.turnIdx + 1) % state.players.length;
+          tries++;
+        } while (!COUNTRIES.some(c => state.board[c.id]?.owner === state.players[state.turnIdx].id) && tries < 8);
+
+        const nextP = state.players[state.turnIdx];
+        nextP.shield = false;
+        state.phase = 'reinforce';
+        state.reinforcements = calcReinforcements(nextP.id);
+        state.conqueredThisTurn = false;
+        selectedCountry = null;
+        activeCardIdx = null;
+        addLog(`➡️ Turno de ${nextP.name} (+${state.reinforcements} tropas)`);
+        broadcastState();
+        maybeRunBot();
+      }
+    }
+
+    function checkVictory() {
+      const owners = new Set(Object.values(state.board).map(b => b.owner));
+      if (owners.size === 1) {
+        const winnerId = [...owners][0];
+        const w = state.players.find(p => p.id === winnerId);
+        state.status = 'finished';
+        addLog(`🏆 ¡${w?.name || 'Jugador'} dominó el mundo!`);
+      }
+    }
+
+    // ======= BOT SIMPLE =======
+    function maybeRunBot() {
+      if (!isHost && !isSolo) return;
+      if (state.status !== 'playing') return;
+      const cur = state.players[state.turnIdx];
+      if (!cur || !cur.isBot) return;
+
+      setTimeout(() => {
+        while (state.reinforcements > 0) {
+          const mine = COUNTRIES.filter(c => state.board[c.id].owner === cur.id);
+          const front = mine.filter(c => c.adj.some(a => state.board[a].owner !== cur.id));
+          const pick = (front.length ? front : mine)[Math.floor(Math.random() * (front.length || mine.length))];
+          if (!pick) break;
+          state.board[pick.id].troops += 1;
+          state.reinforcements -= 1;
+        }
+        state.phase = 'attack';
+        broadcastState();
+
+        setTimeout(() => {
+          let attacks = 0;
+          for (const c of COUNTRIES) {
+            if (attacks >= 2 || state.status !== 'playing') break;
+            const me = state.board[c.id];
+            if (me.owner === cur.id && me.troops >= 4) {
+              const target = c.adj.find(a => state.board[a].owner !== cur.id && state.board[a].troops <= me.troops - 2);
+              if (target) {
+                handleAction(cur.id, { type: 'ATTACK', from: c.id, to: target });
+                attacks++;
+              }
+            }
+          }
+          setTimeout(() => {
+            if (state.status === 'playing' && state.players[state.turnIdx]?.id === cur.id) {
+              handleAction(cur.id, { type: 'END_TURN' });
+            }
+          }, 550);
+        }, 550);
+      }, 650);
+    }
+
+    // ======= RENDER UI =======
+    function render() {
+      if (state.status === 'waiting') {
+        $('waiting-players').innerHTML = state.players.map(p => `
+          <div class="player-pill">
+            <span><span class="dot" style="background:${p.color}"></span>${p.name}</span>
+            <span style="color:var(--muted); font-size:0.78rem;">${p.isHost ? 'Host' : p.isBot ? 'Bot' : 'Jugador'}</span>
+          </div>
+        `).join('');
+        return;
+      }
+
+      const cur = state.players[state.turnIdx];
+      const isMyTurn = cur?.id === myId && state.status === 'playing';
+      const me = state.players.find(p => p.id === myId);
+
+      $('turn-indicator').innerHTML = cur ? `<span class="dot" style="background:${cur.color}"></span>${cur.name}${isMyTurn ? ' (vos)' : ''}` : '-';
+      $('phase-badge').textContent = state.phase === 'reinforce' ? 'REFUERZO' : state.phase === 'attack' ? 'ATAQUE' : 'REAGRUPE';
+      $('reinforce-info').textContent = state.phase === 'reinforce' ? `+${state.reinforcements} tropas` : '';
+      $('btn-next-phase').disabled = !isMyTurn || (state.phase === 'reinforce' && state.reinforcements > 0);
+      $('btn-end-turn').disabled = !isMyTurn;
+
+      $('dice-display').innerHTML = state.lastDice ? `
+        ${state.lastDice.atk.map(d => `<span class="die atk">${d}</span>`).join('')}
+        <span>vs</span>
+        ${state.lastDice.def.map(d => `<span class="die def">${d}</span>`).join('')}
+      ` : '';
+
+      const svg = $('world-map');
+      const seaSvg = SEA_LINKS.map(([a, b]) => {
+        const ca = countryById(a), cb = countryById(b);
+        return `<line class="sea-link" x1="${ca.x}" y1="${ca.y}" x2="${cb.x}" y2="${cb.y}" />`;
+      }).join('');
+
+      const countriesSvg = COUNTRIES.map(c => {
+        const cell = state.board[c.id] || { owner: null, troops: 0 };
+        const owner = state.players.find(p => p.id === cell.owner);
+        const fill = owner ? owner.color : '#475569';
+        const sel = selectedCountry === c.id;
+        const isTarget = selectedCountry && state.phase === 'attack' && countryById(selectedCountry).adj.includes(c.id) && cell.owner !== myId;
+        return `
+          <g data-cid="${c.id}">
+            <path class="country-path ${sel ? 'country-selected' : ''} ${isTarget ? 'country-target' : ''}" d="${c.path}" fill="${fill}" />
+            <text class="country-label" x="${c.x}" y="${c.y - 18}">${c.name}</text>
+            <g class="troop-badge">
+              <circle class="troop-circle" cx="${c.x}" cy="${c.y + 4}" r="14" fill="${fill}" />
+              <text class="troop-text" x="${c.x}" y="${c.y + 4}">${cell.troops}</text>
+            </g>
+          </g>
+        `;
+      }).join('');
+
+      svg.innerHTML = seaSvg + countriesSvg;
+      svg.querySelectorAll('g[data-cid]').forEach(g => {
+        g.onclick = () => onCountryClick(g.getAttribute('data-cid'));
+      });
+
+      $('cards-tray').innerHTML = (me?.cards || []).map((card, i) => `
+        <div class="priv-card ${activeCardIdx === i ? 'active' : ''}" data-cidx="${i}">
+          <div class="ico">${card.ico}</div>
+          <div class="title">${card.title}</div>
+          <div style="color:var(--muted)">${card.desc}</div>
+        </div>
+      `).join('') || '<span style="color:var(--muted); font-size:0.8rem;">Conquistá un país para ganar una carta de privilegio.</span>';
+
+      $('cards-tray').querySelectorAll('.priv-card').forEach(el => {
+        el.onclick = () => {
+          if (!isMyTurn) return;
+          const idx = Number(el.getAttribute('data-cidx'));
+          const card = me.cards[idx];
+          if (card.type === 'bomb') {
+            activeCardIdx = activeCardIdx === idx ? null : idx;
+            render();
+          } else {
+            sendAction({ type: 'CARD', idx });
+          }
+        };
+      });
+
+      $('players-bar').innerHTML = state.players.map(p => {
+        const count = COUNTRIES.filter(c => state.board[c.id]?.owner === p.id).length;
+        return `<div class="player-pill" style="flex:1; min-width:110px; padding:5px 8px; font-size:0.78rem;">
+          <span><span class="dot" style="background:${p.color}; width:10px; height:10px;"></span>${p.name}</span>
+          <strong>${count}p</strong>
+        </div>`;
+      }).join('');
+
+      $('log-box').innerHTML = state.logs.map(l => `<div>${l}</div>`).join('');
+    }
+
+    function onCountryClick(cid) {
+      const cur = state.players[state.turnIdx];
+      if (!cur || cur.id !== myId || state.status !== 'playing') return;
+
+      if (activeCardIdx !== null) {
+        if (state.board[cid].owner !== myId) {
+          sendAction({ type: 'CARD', idx: activeCardIdx, target: cid });
+          activeCardIdx = null;
+        }
+        return;
+      }
+
+      if (state.phase === 'reinforce') {
+        if (state.board[cid].owner === myId && state.reinforcements > 0) {
+          sendAction({ type: 'REINFORCE', countryId: cid });
+        }
+      } else if (state.phase === 'attack') {
+        if (!selectedCountry) {
+          if (state.board[cid].owner === myId && state.board[cid].troops >= 2) {
+            selectedCountry = cid;
+            render();
+          }
+        } else if (selectedCountry === cid) {
+          selectedCountry = null;
+          render();
+        } else if (state.board[cid].owner === myId && state.board[cid].troops >= 2) {
+          selectedCountry = cid;
+          render();
+        } else {
+          sendAction({ type: 'ATTACK', from: selectedCountry, to: cid });
+        }
+      }
+    }
+
+    $('btn-next-phase').onclick = () => sendAction({ type: 'NEXT_PHASE' });
+    $('btn-end-turn').onclick = () => sendAction({ type: 'END_TURN' });
+  </script>
+</body>
+</html>
