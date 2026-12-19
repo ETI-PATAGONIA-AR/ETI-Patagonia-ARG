@@ -1,15 +1,8 @@
-# TEG Patagonia v2 — Mapa Antiguo + P2P
+# TEG Patagonia v3 — Mapa Antiguo + Reagrupación + P2P
 
 Subí `teg/index.html` adentro de la carpeta `teg/` junto con tu `mapa-teg.svg` (en la misma carpeta).
 
-Estructura final en tu repo:
-- teg/index.html
-- teg/mapa-teg.svg
-- teg/README.txt
-
-Link directo al juego en GitHub Pages:
-https://eti-patagonia-ar.github.io/ETI-Patagonia-ARG/teg/
-
-Tip: Si alguna ficha de país queda corrida unos píxeles sobre tu mapa-teg.svg,
-tocá el botón "🎯 Calibrar" en la barra superior y hacé clic sobre el país
-para ver/copiar sus coordenadas exactas (x, y).
+Novedades de v3:
+- Avance de tropas tras conquistar un país (slider para elegir cuántas mover, dejando al menos 1 atrás).
+- Fase de reagrupación funcional: seleccioná un país propio con >=2 tropas y luego un vecino propio conectado para mover ejércitos.
+- Sincronización P2P de avances y reagrupaciones + reagrupación básica de bots.

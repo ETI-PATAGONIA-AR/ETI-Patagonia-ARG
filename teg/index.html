@@ -13,7 +13,6 @@
       --ink-soft: #5c4632;
       --brass: #a67c37;
       --brass-dark: #7a5821;
-      --sea: #c8d6d3;
       --ok: #3f6a3e;
       --warn: #b46a1c;
       --danger: #9e2a2b;
@@ -154,6 +153,19 @@
       font-size: 0.88rem;
       box-shadow: 0 4px 10px var(--shadow);
     }
+    .move-panel {
+      background: #fff8e7;
+      border: 2px solid var(--brass-dark);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.88rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 4px 12px var(--shadow);
+    }
+    .move-panel input[type="range"] { width: 100%; accent-color: var(--brass-dark); }
     .map-frame {
       position: relative;
       width: 100%;
@@ -193,7 +205,6 @@
       stroke: #2c2016;
       stroke-width: 1.8;
       filter: drop-shadow(0 2px 3px rgba(0,0,0,0.45));
-      transition: transform 0.12s ease;
     }
     .node-fill {
       stroke: rgba(255,248,231,0.85);
@@ -207,6 +218,11 @@
     .node-target .node-ring {
       stroke: #b33939;
       stroke-width: 3.5;
+      stroke-dasharray: 4 2;
+    }
+    .node-friendly .node-ring {
+      stroke: #3f6a3e;
+      stroke-width: 3.2;
       stroke-dasharray: 4 2;
     }
     .node-text {
@@ -226,6 +242,14 @@
       fill: none;
       pointer-events: none;
       opacity: 0.85;
+    }
+    .regroup-line {
+      stroke: #3f6a3e;
+      stroke-width: 2.6;
+      stroke-dasharray: 5 4;
+      fill: none;
+      pointer-events: none;
+      opacity: 0.88;
     }
 
     .controls-bar {
@@ -294,7 +318,7 @@
   <header>
     <div class="brand">
       <span>🧭 TEG Patagonia</span>
-      <span class="badge">MAPA ANTIGUO · P2P</span>
+      <span class="badge">MAPA ANTIGUO · v3</span>
     </div>
     <div class="row" style="flex:0 0 auto; gap:6px;">
       <button id="btn-calib" class="btn-ghost btn-sm hidden" title="Calibrar fichas">🎯 Calibrar</button>
@@ -355,8 +379,22 @@
           <strong id="turn-indicator">Turno: -</strong>
           <span id="phase-badge" class="badge" style="margin-left:6px;">REFUERZO</span>
         </div>
+        <div id="phase-hint" style="font-size:0.8rem; color:var(--ink-soft);"></div>
         <div id="reinforce-info" style="font-weight:800; color:var(--brass-dark);"></div>
         <div id="dice-display" class="dice-row"></div>
+      </div>
+
+      <!-- Panel de avance post-conquista o reagrupación -->
+      <div id="move-panel" class="move-panel hidden">
+        <div id="move-title" style="font-weight:800; color:var(--ink);"></div>
+        <div class="row" style="align-items:center;">
+          <input id="move-slider" type="range" min="0" max="1" value="0" style="flex:2;" />
+          <strong id="move-count" style="flex:0 0 110px; text-align:center;">0 tropas</strong>
+        </div>
+        <div class="row">
+          <button id="btn-move-confirm" class="btn-ok btn-sm">Confirmar movimiento</button>
+          <button id="btn-move-cancel" class="btn-ghost btn-sm">Dejar así</button>
+        </div>
       </div>
 
       <div class="map-frame">
@@ -385,10 +423,9 @@
     </section>
   </main>
 
-  <footer>ETI Patagonia — TEG Patagonia v2 (Mapa Antiguo + P2P)</footer>
+  <footer>ETI Patagonia — TEG Patagonia v3 (Mapa Antiguo + Reagrupación + P2P)</footer>
 
   <script>
-    // ======= 50 PAÍSES DEL TEG CON COORDENADAS SOBRE mapa-teg.svg (1000x610) =======
     const CONTINENTS = {
       am_norte: { name: 'América del Norte', bonus: 5 },
       am_sur:   { name: 'América del Sur',   bonus: 3 },
@@ -399,7 +436,6 @@
     };
 
     const COUNTRIES = [
-      // América del Norte (10)
       { id: 'alaska',     name: 'Alaska',     cont: 'am_norte', x: 84,  y: 225, adj: ['yukon','oregon','kamchatka'] },
       { id: 'yukon',      name: 'Yukón',      cont: 'am_norte', x: 135, y: 185, adj: ['alaska','canada','oregon'] },
       { id: 'canada',     name: 'Canadá',     cont: 'am_norte', x: 205, y: 145, adj: ['yukon','oregon','nueva_york','terranova'] },
@@ -410,14 +446,12 @@
       { id: 'groenlandia',name: 'Groenlandia',cont: 'am_norte', x: 365, y: 118, adj: ['nueva_york','labrador','islandia'] },
       { id: 'california', name: 'California', cont: 'am_norte', x: 215, y: 265, adj: ['oregon','nueva_york','mexico'] },
       { id: 'mexico',     name: 'México',     cont: 'am_norte', x: 265, y: 310, adj: ['california','colombia'] },
-      // América del Sur (6)
       { id: 'colombia',   name: 'Colombia',   cont: 'am_sur',   x: 332, y: 350, adj: ['mexico','peru','brasil'] },
       { id: 'peru',       name: 'Perú',       cont: 'am_sur',   x: 338, y: 398, adj: ['colombia','brasil','chile','argentina'] },
       { id: 'brasil',     name: 'Brasil',     cont: 'am_sur',   x: 400, y: 382, adj: ['colombia','peru','uruguay','argentina','sahara'] },
       { id: 'chile',      name: 'Chile',      cont: 'am_sur',   x: 326, y: 455, adj: ['peru','argentina','australia'] },
       { id: 'argentina',  name: 'Argentina',  cont: 'am_sur',   x: 360, y: 465, adj: ['peru','brasil','uruguay','chile'] },
       { id: 'uruguay',    name: 'Uruguay',    cont: 'am_sur',   x: 408, y: 432, adj: ['brasil','argentina'] },
-      // Europa (9)
       { id: 'islandia',    name: 'Islandia',     cont: 'europa', x: 454, y: 216, adj: ['groenlandia','suecia','gran_bretana'] },
       { id: 'gran_bretana',name: 'Gran Bretaña', cont: 'europa', x: 545, y: 218, adj: ['islandia','espana','alemania'] },
       { id: 'suecia',      name: 'Suecia',       cont: 'europa', x: 602, y: 158, adj: ['islandia','rusia'] },
@@ -427,14 +461,12 @@
       { id: 'italia',      name: 'Italia',       cont: 'europa', x: 625, y: 308, adj: ['francia','alemania'] },
       { id: 'polonia',     name: 'Polonia',      cont: 'europa', x: 682, y: 268, adj: ['alemania','rusia','turquia','egipto'] },
       { id: 'rusia',       name: 'Rusia',        cont: 'europa', x: 668, y: 185, adj: ['suecia','polonia','aral','iran','turquia'] },
-      // África (6)
       { id: 'sahara',     name: 'Sahara',     cont: 'africa', x: 610, y: 392, adj: ['brasil','espana','egipto','etiopia','zaire'] },
       { id: 'egipto',     name: 'Egipto',     cont: 'africa', x: 695, y: 378, adj: ['sahara','polonia','turquia','israel','etiopia','madagascar'] },
       { id: 'etiopia',    name: 'Etiopía',    cont: 'africa', x: 685, y: 416, adj: ['sahara','egipto','zaire','sudafrica'] },
       { id: 'zaire',      name: 'Zaire',      cont: 'africa', x: 638, y: 444, adj: ['sahara','etiopia','sudafrica'] },
       { id: 'sudafrica',  name: 'Sudáfrica',  cont: 'africa', x: 682, y: 478, adj: ['zaire','etiopia'] },
       { id: 'madagascar', name: 'Madagascar', cont: 'africa', x: 760, y: 452, adj: ['egipto'] },
-      // Asia (15)
       { id: 'aral',       name: 'Aral',       cont: 'asia', x: 716, y: 148, adj: ['rusia','tartaria','siberia','iran'] },
       { id: 'tartaria',   name: 'Tartaria',   cont: 'asia', x: 742, y: 112, adj: ['aral','taimir','siberia'] },
       { id: 'taimir',     name: 'Taimir',     cont: 'asia', x: 775, y: 122, adj: ['tartaria','siberia'] },
@@ -450,7 +482,6 @@
       { id: 'arabia',     name: 'Arabia',     cont: 'asia', x: 765, y: 335, adj: ['turquia','israel'] },
       { id: 'india',      name: 'India',      cont: 'asia', x: 845, y: 310, adj: ['iran','china','malasia','sumatra'] },
       { id: 'malasia',    name: 'Malasia',    cont: 'asia', x: 888, y: 292, adj: ['china','india','borneo'] },
-      // Oceanía (4)
       { id: 'sumatra',    name: 'Sumatra',    cont: 'oceania', x: 822, y: 392, adj: ['india','australia'] },
       { id: 'borneo',     name: 'Borneo',     cont: 'oceania', x: 874, y: 372, adj: ['malasia','australia'] },
       { id: 'java',       name: 'Java',       cont: 'oceania', x: 912, y: 362, adj: ['australia'] },
@@ -465,7 +496,6 @@
 
     const COLORS = ['#9e2a2b', '#2b5876', '#3f6a3e', '#c67c2a', '#6d4c7d', '#1f7a8c'];
 
-    // ======= ESTADO =======
     let peer = null, conns = {}, hostConn = null;
     let isHost = false, isSolo = false;
     let myId = localStorage.getItem('teg_pid') || ('p_' + Math.random().toString(36).slice(2, 8));
@@ -479,14 +509,17 @@
       players: [],
       board: {},
       turnIdx: 0,
-      phase: 'reinforce',
+      phase: 'reinforce', // reinforce | attack | regroup
       reinforcements: 0,
       conqueredThisTurn: false,
+      pendingAdvance: null, // { from, to, maxMove, owner }
+      regroupedEdges: [],
       lastDice: null,
       logs: []
     };
 
     let selectedCountry = null;
+    let pendingRegroupTarget = null;
     let activeCardIdx = null;
 
     const $ = id => document.getElementById(id);
@@ -507,7 +540,7 @@
 
     function addLog(msg) {
       state.logs.unshift(msg);
-      if (state.logs.length > 30) state.logs.pop();
+      if (state.logs.length > 35) state.logs.pop();
     }
 
     function showView(name) {
@@ -524,7 +557,6 @@
       return val;
     }
 
-    // ======= INIT =======
     $('inp-name').value = localStorage.getItem('teg_name') || '';
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('sala')) {
@@ -540,7 +572,7 @@
     $('btn-calib').onclick = () => {
       calibMode = !calibMode;
       $('btn-calib').textContent = calibMode ? '✅ Calibrando' : '🎯 Calibrar';
-      if (calibMode) addLog('Modo calibrar activo: tocá cualquier parte del mapa para copiar coordenadas x,y.');
+      if (calibMode) addLog('Modo calibrar activo: tocá el mapa para copiar coordenadas x,y.');
       render();
     };
 
@@ -554,7 +586,6 @@
       render();
     });
 
-    // ======= PEERJS =======
     function broadcastState() {
       render();
       if (isHost && !isSolo) {
@@ -576,7 +607,8 @@
         state = {
           status: 'waiting',
           players: [{ id: myId, name: getMyName(), color: COLORS[0], isHost: true, isBot: false, cards: [], shield: false }],
-          board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false, lastDice: null, logs: []
+          board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false,
+          pendingAdvance: null, regroupedEdges: [], lastDice: null, logs: []
         };
         setupWaitingUI();
         showView('waiting');
@@ -631,7 +663,8 @@
           { id: 'bot_1', name: '🤖 Bot Sur', color: COLORS[1], isHost: false, isBot: true, cards: [], shield: false },
           { id: 'bot_2', name: '🤖 Bot Norte', color: COLORS[2], isHost: false, isBot: true, cards: [], shield: false }
         ],
-        board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false, lastDice: null, logs: []
+        board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false,
+        pendingAdvance: null, regroupedEdges: [], lastDice: null, logs: []
       };
       startGame();
     }
@@ -660,7 +693,6 @@
     };
     $('btn-start-game').onclick = () => startGame();
 
-    // ======= MOTOR DEL JUEGO =======
     function calcReinforcements(pid) {
       const owned = COUNTRIES.filter(c => state.board[c.id]?.owner === pid);
       let bonus = Math.max(3, Math.floor(owned.length / 2));
@@ -690,6 +722,8 @@
       state.phase = 'reinforce';
       state.reinforcements = calcReinforcements(state.players[0].id);
       state.conqueredThisTurn = false;
+      state.pendingAdvance = null;
+      state.regroupedEdges = [];
       state.lastDice = null;
       state.logs = ['¡Comienza la partida! Turno de ' + state.players[0].name];
       showView('game');
@@ -702,7 +736,7 @@
       if (!cur || cur.id !== pid || state.status !== 'playing') return;
 
       if (action.type === 'REINFORCE') {
-        if (state.phase !== 'reinforce' || state.reinforcements <= 0) return;
+        if (state.phase !== 'reinforce' || state.reinforcements <= 0 || state.pendingAdvance) return;
         const cell = state.board[action.countryId];
         if (!cell || cell.owner !== pid) return;
         cell.troops += 1;
@@ -711,7 +745,7 @@
         if (state.reinforcements === 0) state.phase = 'attack';
         broadcastState();
       } else if (action.type === 'ATTACK') {
-        if (state.phase !== 'attack') return;
+        if (state.phase !== 'attack' || state.pendingAdvance) return;
         const from = state.board[action.from], to = state.board[action.to];
         const fc = countryById(action.from);
         if (!from || !to || from.owner !== pid || to.owner === pid || from.troops < 2 || !fc.adj.includes(action.to)) return;
@@ -732,16 +766,58 @@
         playTone(220, 0.12, 'sawtooth');
 
         if (to.troops <= 0) {
-          to.owner = pid; to.troops = 1;
+          to.owner = pid;
+          to.troops = 1;
           from.troops = Math.max(1, from.troops - 1);
           state.conqueredThisTurn = true;
           addLog(`⚔️ ${cur.name} conquistó ${countryById(action.to).name}`);
           checkVictory();
+          if (state.status === 'playing' && from.troops > 1) {
+            state.pendingAdvance = {
+              from: action.from,
+              to: action.to,
+              maxMove: Math.min(3, from.troops - 1),
+              owner: pid
+            };
+          }
         } else {
           addLog(`🎲 ${cur.name} atacó ${countryById(action.to).name} (-${atkLoss} / -${defLoss})`);
         }
         broadcastState();
+      } else if (action.type === 'ADVANCE_TROOPS') {
+        const adv = state.pendingAdvance;
+        if (!adv || adv.owner !== pid) return;
+        const from = state.board[adv.from], to = state.board[adv.to];
+        const qty = Math.max(0, Math.min(Number(action.amount) || 0, adv.maxMove, from.troops - 1));
+        if (qty > 0) {
+          from.troops -= qty;
+          to.troops += qty;
+          addLog(`🚩 ${cur.name} avanzó ${qty} ejército(s) de ${countryById(adv.from).name} a ${countryById(adv.to).name}`);
+        }
+        state.pendingAdvance = null;
+        selectedCountry = null;
+        playTone(480, 0.08);
+        broadcastState();
+      } else if (action.type === 'REGROUP') {
+        if (state.phase !== 'regroup' || state.pendingAdvance) return;
+        const from = state.board[action.from], to = state.board[action.to];
+        const fc = countryById(action.from);
+        const qty = Number(action.amount) || 0;
+        if (!from || !to || from.owner !== pid || to.owner !== pid || !fc.adj.includes(action.to)) return;
+        if (qty <= 0 || from.troops - qty < 1) return;
+        const edgeKey = [action.from, action.to].sort().join('->');
+        if (state.regroupedEdges.includes(edgeKey)) return;
+
+        from.troops -= qty;
+        to.troops += qty;
+        state.regroupedEdges.push(edgeKey);
+        selectedCountry = null;
+        pendingRegroupTarget = null;
+        addLog(`🔄 ${cur.name} reagrupó ${qty} ejército(s): ${countryById(action.from).name} → ${countryById(action.to).name}`);
+        playTone(540, 0.09);
+        broadcastState();
       } else if (action.type === 'CARD') {
+        if (state.pendingAdvance) return;
         const card = cur.cards[action.idx];
         if (!card) return;
         if (card.type === 'reinforce') {
@@ -762,10 +838,16 @@
         playTone(680, 0.14, 'triangle');
         broadcastState();
       } else if (action.type === 'NEXT_PHASE') {
+        if (state.pendingAdvance) return;
         if (state.phase === 'reinforce' && state.reinforcements === 0) state.phase = 'attack';
         else if (state.phase === 'attack') state.phase = 'regroup';
+        selectedCountry = null;
+        pendingRegroupTarget = null;
         broadcastState();
       } else if (action.type === 'END_TURN') {
+        if (state.pendingAdvance) {
+          state.pendingAdvance = null;
+        }
         if (state.conqueredThisTurn && cur.cards.length < 5) {
           drawCard(cur);
           addLog(`🃏 ${cur.name} recibió carta de privilegio`);
@@ -778,7 +860,8 @@
         state.phase = 'reinforce';
         state.reinforcements = calcReinforcements(np.id);
         state.conqueredThisTurn = false;
-        selectedCountry = null; activeCardIdx = null;
+        state.regroupedEdges = [];
+        selectedCountry = null; pendingRegroupTarget = null; activeCardIdx = null;
         addLog(`➡️ Turno de ${np.name} (+${state.reinforcements} tropas)`);
         broadcastState();
         maybeRunBot();
@@ -821,7 +904,22 @@
               const target = c.adj.find(a => state.board[a].owner !== cur.id && state.board[a].troops <= me.troops - 1);
               if (target) {
                 handleAction(cur.id, { type: 'ATTACK', from: c.id, to: target });
+                if (state.pendingAdvance) {
+                  const amt = Math.min(state.pendingAdvance.maxMove, Math.floor((state.board[c.id].troops - 1) / 2));
+                  handleAction(cur.id, { type: 'ADVANCE_TROOPS', amount: amt });
+                }
                 attacks++;
+              }
+            }
+          }
+          state.phase = 'regroup';
+          for (const c of COUNTRIES) {
+            const me = state.board[c.id];
+            if (me.owner === cur.id && me.troops >= 4 && !c.adj.some(a => state.board[a].owner !== cur.id)) {
+              const ally = c.adj.find(a => state.board[a].owner === cur.id && state.board[a].adj.some(n => state.board[n].owner !== cur.id));
+              if (ally) {
+                handleAction(cur.id, { type: 'REGROUP', from: c.id, to: ally, amount: me.troops - 1 });
+                break;
               }
             }
           }
@@ -834,7 +932,56 @@
       }, 650);
     }
 
-    // ======= RENDER =======
+    function renderMovePanel(isMyTurn) {
+      const panel = $('move-panel');
+      const cur = state.players[state.turnIdx];
+      if (!isMyTurn || state.status !== 'playing') {
+        panel.classList.add('hidden');
+        return;
+      }
+
+      if (state.pendingAdvance) {
+        const adv = state.pendingAdvance;
+        const fromCell = state.board[adv.from];
+        const maxAmt = Math.min(adv.maxMove, Math.max(0, fromCell.troops - 1));
+        panel.classList.remove('hidden');
+        $('move-title').textContent = `🚩 Avanzar tras conquista: ${countryById(adv.from).name} → ${countryById(adv.to).name}`;
+        $('move-slider').min = 0;
+        $('move-slider').max = maxAmt;
+        if (Number($('move-slider').value) > maxAmt) $('move-slider').value = maxAmt;
+        $('move-count').textContent = `${$('move-slider').value} tropas`;
+        $('btn-move-cancel').textContent = 'No avanzar más';
+        $('btn-move-confirm').onclick = () => sendAction({ type: 'ADVANCE_TROOPS', amount: Number($('move-slider').value) });
+        $('btn-move-cancel').onclick = () => sendAction({ type: 'ADVANCE_TROOPS', amount: 0 });
+        return;
+      }
+
+      if (state.phase === 'regroup' && selectedCountry && pendingRegroupTarget) {
+        const fromCell = state.board[selectedCountry];
+        const maxAmt = Math.max(0, fromCell.troops - 1);
+        panel.classList.remove('hidden');
+        $('move-title').textContent = `🔄 Reagrupar ejércitos: ${countryById(selectedCountry).name} → ${countryById(pendingRegroupTarget).name}`;
+        $('move-slider').min = 1;
+        $('move-slider').max = Math.max(1, maxAmt);
+        if (Number($('move-slider').value) < 1 || Number($('move-slider').value) > maxAmt) {
+          $('move-slider').value = Math.min(1, maxAmt);
+        }
+        $('move-count').textContent = `${$('move-slider').value} tropas`;
+        $('btn-move-cancel').textContent = 'Cancelar';
+        $('btn-move-confirm').onclick = () => {
+          sendAction({ type: 'REGROUP', from: selectedCountry, to: pendingRegroupTarget, amount: Number($('move-slider').value) });
+        };
+        $('btn-move-cancel').onclick = () => { pendingRegroupTarget = null; render(); };
+        return;
+      }
+
+      panel.classList.add('hidden');
+    }
+
+    $('move-slider').oninput = () => {
+      $('move-count').textContent = `${$('move-slider').value} tropas`;
+    };
+
     function render() {
       if (state.status === 'waiting') {
         $('waiting-players').innerHTML = state.players.map(p => `
@@ -851,10 +998,17 @@
       const me = state.players.find(p => p.id === myId);
 
       $('turn-indicator').innerHTML = cur ? `<span class="dot" style="background:${cur.color}"></span>${cur.name}${isMyTurn ? ' (vos)' : ''}` : '-';
-      $('phase-badge').textContent = state.phase === 'reinforce' ? 'REFUERZO' : state.phase === 'attack' ? 'ATAQUE' : 'REAGRUPE';
+      $('phase-badge').textContent = state.phase === 'reinforce' ? 'REFUERZO' : state.phase === 'attack' ? 'ATAQUE' : 'REAGRUPACIÓN';
+      $('phase-hint').textContent = state.pendingAdvance
+        ? 'Elegí cuántas tropas avanzar al país conquistado'
+        : state.phase === 'reinforce' ? 'Tocá tus países para sumar tropas'
+        : state.phase === 'attack' ? 'Tocá tu país → tocá un vecino enemigo'
+        : 'Tocá un país propio con ≥2 tropas → tocá un vecino propio';
       $('reinforce-info').textContent = state.phase === 'reinforce' ? `+${state.reinforcements} tropas` : '';
-      $('btn-next-phase').disabled = !isMyTurn || (state.phase === 'reinforce' && state.reinforcements > 0);
+      $('btn-next-phase').disabled = !isMyTurn || !!state.pendingAdvance || (state.phase === 'reinforce' && state.reinforcements > 0);
       $('btn-end-turn').disabled = !isMyTurn;
+
+      renderMovePanel(isMyTurn);
 
       $('dice-display').innerHTML = state.lastDice ? `
         ${state.lastDice.atk.map(d => `<span class="die atk">${d}</span>`).join('')}
@@ -864,22 +1018,31 @@
 
       const svg = $('overlay');
       let lines = '';
-      if (selectedCountry && state.phase === 'attack') {
+      if (selectedCountry && !state.pendingAdvance) {
         const sc = countryById(selectedCountry);
-        lines = sc.adj.filter(a => state.board[a]?.owner !== myId).map(a => {
-          const tc = countryById(a);
-          return `<line class="attack-line" x1="${sc.x}" y1="${sc.y}" x2="${tc.x}" y2="${tc.y}" />`;
-        }).join('');
+        if (state.phase === 'attack') {
+          lines = sc.adj.filter(a => state.board[a]?.owner !== myId).map(a => {
+            const tc = countryById(a);
+            return `<line class="attack-line" x1="${sc.x}" y1="${sc.y}" x2="${tc.x}" y2="${tc.y}" />`;
+          }).join('');
+        } else if (state.phase === 'regroup') {
+          lines = sc.adj.filter(a => state.board[a]?.owner === myId).map(a => {
+            const tc = countryById(a);
+            return `<line class="regroup-line" x1="${sc.x}" y1="${sc.y}" x2="${tc.x}" y2="${tc.y}" />`;
+          }).join('');
+        }
       }
 
       const nodes = COUNTRIES.map(c => {
         const cell = state.board[c.id] || { owner: null, troops: 0 };
         const owner = state.players.find(p => p.id === cell.owner);
         const fill = owner ? owner.color : '#6c757d';
-        const sel = selectedCountry === c.id;
-        const isTarget = selectedCountry && state.phase === 'attack' && countryById(selectedCountry).adj.includes(c.id) && cell.owner !== myId;
+        const sel = selectedCountry === c.id || state.pendingAdvance?.from === c.id || pendingRegroupTarget === c.id;
+        const isTarget = selectedCountry && !state.pendingAdvance && state.phase === 'attack' && countryById(selectedCountry).adj.includes(c.id) && cell.owner !== myId;
+        const isFriendly = (selectedCountry && !state.pendingAdvance && state.phase === 'regroup' && countryById(selectedCountry).adj.includes(c.id) && cell.owner === myId)
+          || state.pendingAdvance?.to === c.id;
         return `
-          <g class="node-group ${sel ? 'node-selected' : ''} ${isTarget ? 'node-target' : ''}" data-cid="${c.id}">
+          <g class="node-group ${sel ? 'node-selected' : ''} ${isTarget ? 'node-target' : ''} ${isFriendly ? 'node-friendly' : ''}" data-cid="${c.id}">
             <title>${c.name} (${cell.troops})</title>
             <circle class="node-ring" cx="${c.x}" cy="${c.y}" r="14" />
             <circle class="node-fill" cx="${c.x}" cy="${c.y}" r="11.5" fill="${fill}" />
@@ -908,7 +1071,7 @@
 
       $('cards-tray').querySelectorAll('.priv-card').forEach(el => {
         el.onclick = () => {
-          if (!isMyTurn) return;
+          if (!isMyTurn || state.pendingAdvance) return;
           const idx = Number(el.getAttribute('data-cidx'));
           const card = me.cards[idx];
           if (card.type === 'bomb') { activeCardIdx = activeCardIdx === idx ? null : idx; render(); }
@@ -929,7 +1092,7 @@
 
     function onCountryClick(cid) {
       const cur = state.players[state.turnIdx];
-      if (!cur || cur.id !== myId || state.status !== 'playing') return;
+      if (!cur || cur.id !== myId || state.status !== 'playing' || state.pendingAdvance) return;
 
       if (activeCardIdx !== null) {
         if (state.board[cid].owner !== myId) {
@@ -954,6 +1117,27 @@
           selectedCountry = cid; render();
         } else {
           sendAction({ type: 'ATTACK', from: selectedCountry, to: cid });
+        }
+      } else if (state.phase === 'regroup') {
+        const cell = state.board[cid];
+        if (!selectedCountry) {
+          if (cell.owner === myId && cell.troops >= 2) {
+            selectedCountry = cid; pendingRegroupTarget = null; render();
+          }
+        } else if (selectedCountry === cid) {
+          selectedCountry = null; pendingRegroupTarget = null; render();
+        } else if (cell.owner === myId && countryById(selectedCountry).adj.includes(cid)) {
+          const edgeKey = [selectedCountry, cid].sort().join('->');
+          if (state.regroupedEdges.includes(edgeKey)) {
+            addLog('Esa frontera ya se reagrupó en este turno.');
+            render();
+            return;
+          }
+          pendingRegroupTarget = cid;
+          $('move-slider').value = 1;
+          render();
+        } else if (cell.owner === myId && cell.troops >= 2) {
+          selectedCountry = cid; pendingRegroupTarget = null; render();
         }
       }
     }
