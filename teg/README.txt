@@ -1,9 +1,15 @@
-# TEG Patagonia (Prototipo v1)
+# TEG Patagonia v2 — Mapa Antiguo + P2P
 
-Subí la carpeta `teg/` adentro de la raíz del repositorio `ETI-Patagonia-ARG`.
+Subí `teg/index.html` adentro de la carpeta `teg/` junto con tu `mapa-teg.svg` (en la misma carpeta).
 
-Link directo al juego (cuando esté publicado en GitHub Pages):
+Estructura final en tu repo:
+- teg/index.html
+- teg/mapa-teg.svg
+- teg/README.txt
+
+Link directo al juego en GitHub Pages:
 https://eti-patagonia-ar.github.io/ETI-Patagonia-ARG/teg/
 
-Link de invitación a sala (se genera solo desde el botón de WhatsApp):
-https://eti-patagonia-ar.github.io/ETI-Patagonia-ARG/teg/?sala=TEG-XXXX
+Tip: Si alguna ficha de país queda corrida unos píxeles sobre tu mapa-teg.svg,
+tocá el botón "🎯 Calibrar" en la barra superior y hacé clic sobre el país
+para ver/copiar sus coordenadas exactas (x, y).
