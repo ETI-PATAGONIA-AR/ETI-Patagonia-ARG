@@ -19,15 +19,17 @@
       --shadow: rgba(44, 32, 22, 0.28);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
+    html, body {
       margin: 0;
+      min-height: 100dvh;
+    }
+    body {
       font-family: Georgia, "Times New Roman", serif;
       background:
         radial-gradient(circle at 20% 10%, rgba(255,250,235,0.6), transparent 45%),
         radial-gradient(circle at 80% 90%, rgba(166,124,55,0.18), transparent 50%),
         linear-gradient(135deg, #efe2c1 0%, #dfc898 100%);
       color: var(--ink);
-      min-height: 100vh;
       display: flex;
       flex-direction: column;
     }
@@ -55,7 +57,7 @@
       letter-spacing: 0.4px;
     }
     .hidden { display: none !important; }
-    main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; }
+    main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 8px 10px; gap: 8px; width: 100%; }
     .card {
       background: linear-gradient(180deg, #fbf4e2 0%, #efe1be 100%);
       border: 2px solid var(--brass);
@@ -138,7 +140,13 @@
     }
 
     /* GAME */
-    #game-view { width: 100%; max-width: 1200px; display: flex; flex-direction: column; gap: 10px; }
+    #game-view {
+      width: 100%;
+      max-width: min(1400px, calc((100dvh - 205px) * 1000 / 610));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
     .status-bar {
       background: linear-gradient(180deg, #fbf4e2 0%, #ead8af 100%);
       border: 2px solid var(--brass);
@@ -175,6 +183,27 @@
       border-radius: 10px;
       overflow: hidden;
       box-shadow: 0 10px 26px var(--shadow);
+    }
+    .rotate-tip {
+      display: none;
+      background: #fff8e7;
+      border: 1.5px solid var(--brass);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      text-align: center;
+    }
+    @media (orientation: portrait) and (max-width: 760px) {
+      .rotate-tip { display: block; }
+      #game-view { max-width: 100%; }
+    }
+    @media (max-height: 700px) and (orientation: landscape) {
+      header { padding: 6px 12px; }
+      footer { display: none; }
+      .log-box { max-height: 62px; }
+      .controls-bar { padding: 7px 10px; gap: 6px; }
     }
     .map-inner {
       position: relative;
@@ -384,7 +413,7 @@
   <header>
     <div class="brand">
       <span>🧭 TEG Patagonia</span>
-      <span class="badge">MAPA ANTIGUO · v6</span>
+      <span class="badge">MAPA ANTIGUO · v7</span>
     </div>
     <div class="row" style="flex:0 0 auto; gap:6px;">
       <button id="btn-calib" class="btn-ghost btn-sm hidden" title="Calibrar fichas">🎯 Calibrar</button>
@@ -492,6 +521,7 @@
           <svg id="overlay" viewBox="0 0 1000 610" preserveAspectRatio="none"></svg>
         </div>
       </div>
+      <div class="rotate-tip">📱 Girá el teléfono en horizontal para ver el mapa completo y con fichas más grandes.</div>
 
       <div class="controls-bar">
         <div class="row">
@@ -513,7 +543,7 @@
     </section>
   </main>
 
-  <footer>ETI Patagonia — TEG Patagonia v6 (Despliegue Inicial + Timer 15s + P2P)</footer>
+  <footer>ETI Patagonia — TEG Patagonia v7 (Viewport Fit + Rotación Móvil + P2P)</footer>
 
   <script>
     const CONTINENTS = {

@@ -1,2 +1,2 @@
-TEG Patagonia v6 - Despliegue inicial simultáneo con tilde "Estoy listo", temporizador de 15s por fase, cartel de victoria y bots visibles.
+TEG Patagonia v7 - Ajuste automático a la altura/ancho de PC (100dvh) y aviso de rotación en vertical móvil.
 Subir teg/index.html junto a teg/mapa-teg.svg.
