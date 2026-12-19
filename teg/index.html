@@ -312,13 +312,32 @@
     }
     .log-box div { padding: 2px 0; border-bottom: 1px dashed rgba(166,124,55,0.3); }
     footer { text-align: center; padding: 10px; color: var(--ink-soft); font-size: 0.75rem; font-family: system-ui, sans-serif; }
+    .victory-banner {
+      background: linear-gradient(180deg, #fff6d6 0%, #f0d78c 100%);
+      border: 3px solid var(--brass-dark);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: 0 8px 20px var(--shadow);
+      font-family: system-ui, sans-serif;
+    }
+    .victory-title { font-size: 1.15rem; font-weight: 900; color: #2c2016; }
+    .node-attacked .node-ring {
+      stroke: #ff595e;
+      stroke-width: 4.5;
+      filter: drop-shadow(0 0 8px #e63946);
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
       <span>🧭 TEG Patagonia</span>
-      <span class="badge">MAPA ANTIGUO · v4</span>
+      <span class="badge">MAPA ANTIGUO · v5</span>
     </div>
     <div class="row" style="flex:0 0 auto; gap:6px;">
       <button id="btn-calib" class="btn-ghost btn-sm hidden" title="Calibrar fichas">🎯 Calibrar</button>
@@ -393,6 +412,17 @@
         </div>
       </div>
 
+      <div id="victory-banner" class="victory-banner hidden">
+        <div>
+          <div id="victory-title" class="victory-title">🏆 ¡Victoria!</div>
+          <div id="victory-sub" style="font-size:0.86rem; color:var(--ink-soft);"></div>
+        </div>
+        <div class="row" style="flex:0 0 auto; gap:8px;">
+          <button id="btn-rematch" class="btn-ok btn-sm">🔄 Revancha</button>
+          <button id="btn-victory-lobby" class="btn-ghost btn-sm">Volver al Lobby</button>
+        </div>
+      </div>
+
       <div class="map-frame">
         <div class="map-inner">
           <img id="map-bg" src="mapa-teg.svg" alt="Mapa TEG" />
@@ -420,7 +450,7 @@
     </section>
   </main>
 
-  <footer>ETI Patagonia — TEG Patagonia v4 (3 Botones + P2P)</footer>
+  <footer>ETI Patagonia — TEG Patagonia v5 (Victoria + IA Visible + P2P)</footer>
 
   <script>
     const CONTINENTS = {
@@ -606,7 +636,7 @@
           status: 'waiting',
           players: [{ id: myId, name: getMyName(), color: COLORS[0], isHost: true, isBot: false, cards: [], shield: false }],
           board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false,
-          pendingAdvance: null, regroupedEdges: [], lastDice: null, logs: []
+          pendingAdvance: null, regroupedEdges: [], lastDice: null, lastAttack: null, logs: []
         };
         setupWaitingUI();
         showView('waiting');
@@ -662,7 +692,7 @@
           { id: 'bot_2', name: '🤖 Bot Norte', color: COLORS[2], isHost: false, isBot: true, cards: [], shield: false }
         ],
         board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false,
-        pendingAdvance: null, regroupedEdges: [], lastDice: null, logs: []
+        pendingAdvance: null, regroupedEdges: [], lastDice: null, lastAttack: null, logs: []
       };
       startGame();
     }
@@ -755,6 +785,7 @@
         const atkDice = Array.from({ length: atkCount }, () => 1 + Math.floor(Math.random() * 6)).sort((a, b) => b - a);
         const defDice = Array.from({ length: defCount }, () => 1 + Math.floor(Math.random() * 6) + (defP?.shield ? 1 : 0)).sort((a, b) => b - a);
         state.lastDice = { atk: atkDice, def: defDice };
+        state.lastAttack = { from: action.from, to: action.to };
 
         let atkLoss = 0, defLoss = 0;
         for (let i = 0; i < Math.min(atkDice.length, defDice.length); i++) {
@@ -830,6 +861,8 @@
         selectedCountry = null;
         pendingRegroupTarget = null;
         broadcastState();
+      } else if (action.type === 'REMATCH') {
+        if (isHost || isSolo) startGame();
       } else if (action.type === 'END_TURN') {
         if (state.pendingAdvance) {
           state.pendingAdvance = null;
@@ -869,6 +902,7 @@
       if (!cur || !cur.isBot) return;
 
       setTimeout(() => {
+        if (state.status !== 'playing' || state.players[state.turnIdx]?.id !== cur.id) return;
         while (state.reinforcements > 0) {
           const mine = COUNTRIES.filter(c => state.board[c.id].owner === cur.id);
           const front = mine.filter(c => c.adj.some(a => state.board[a].owner !== cur.id));
@@ -878,13 +912,19 @@
           state.board[pick.id].troops += 1;
           state.reinforcements -= 1;
         }
+        mode = 'attack';
         state.phase = 'attack';
         broadcastState();
 
-        setTimeout(() => {
-          let attacks = 0;
+        let attacksLeft = 3;
+        function stepAttack() {
+          if (state.status !== 'playing' || state.players[state.turnIdx]?.id !== cur.id) return;
+          if (attacksLeft <= 0) {
+            finishBotTurn(cur);
+            return;
+          }
+          let didAttack = false;
           for (const c of COUNTRIES) {
-            if (attacks >= 3 || state.status !== 'playing') break;
             const me = state.board[c.id];
             if (me.owner === cur.id && me.troops >= 3) {
               const target = c.adj.find(a => state.board[a].owner !== cur.id && state.board[a].troops <= me.troops - 1);
@@ -895,27 +935,42 @@
                   for (let k = 0; k < amt; k++) handleAction(cur.id, { type: 'ADVANCE_STEP' });
                   handleAction(cur.id, { type: 'CLEAR_ADVANCE' });
                 }
-                attacks++;
-              }
-            }
-          }
-          state.phase = 'regroup';
-          for (const c of COUNTRIES) {
-            const me = state.board[c.id];
-            if (me.owner === cur.id && me.troops >= 4 && !c.adj.some(a => state.board[a].owner !== cur.id)) {
-              const ally = c.adj.find(a => state.board[a].owner === cur.id && state.board[a].adj.some(n => state.board[n].owner !== cur.id));
-              if (ally) {
-                for (let k = 0; k < me.troops - 1; k++) handleAction(cur.id, { type: 'REGROUP_STEP', from: c.id, to: ally });
+                didAttack = true;
                 break;
               }
             }
           }
-          setTimeout(() => {
-            if (state.status === 'playing' && state.players[state.turnIdx]?.id === cur.id) {
-              handleAction(cur.id, { type: 'END_TURN' });
+          attacksLeft--;
+          if (!didAttack || state.status !== 'playing') {
+            finishBotTurn(cur);
+            return;
+          }
+          setTimeout(stepAttack, 850);
+        }
+
+        function finishBotTurn(botPlayer) {
+          if (state.status !== 'playing' || state.players[state.turnIdx]?.id !== botPlayer.id) return;
+          mode = 'regroup';
+          state.phase = 'regroup';
+          for (const c of COUNTRIES) {
+            const me = state.board[c.id];
+            if (me.owner === botPlayer.id && me.troops >= 4 && !c.adj.some(a => state.board[a].owner !== botPlayer.id)) {
+              const ally = c.adj.find(a => state.board[a].owner === botPlayer.id && state.board[a].adj.some(n => state.board[n].owner !== botPlayer.id));
+              if (ally) {
+                for (let k = 0; k < me.troops - 1; k++) handleAction(botPlayer.id, { type: 'REGROUP_STEP', from: c.id, to: ally });
+                break;
+              }
             }
-          }, 550);
-        }, 550);
+          }
+          broadcastState();
+          setTimeout(() => {
+            if (state.status === 'playing' && state.players[state.turnIdx]?.id === botPlayer.id) {
+              handleAction(botPlayer.id, { type: 'END_TURN' });
+            }
+          }, 700);
+        }
+
+        setTimeout(stepAttack, 700);
       }, 650);
     }
 
@@ -985,6 +1040,13 @@
 
       const svg = $('overlay');
       let lines = '';
+      if (state.lastAttack && state.status === 'playing') {
+        const af = countryById(state.lastAttack.from);
+        const at = countryById(state.lastAttack.to);
+        if (af && at) {
+          lines += `<line class="attack-line" style="stroke:#e63946;stroke-width:3.4;stroke-dasharray:none;opacity:0.75;" x1="${af.x}" y1="${af.y}" x2="${at.x}" y2="${at.y}" />`;
+        }
+      }
       if (selectedCountry && !state.pendingAdvance) {
         const sc = countryById(selectedCountry);
         if (mode === 'attack') {
@@ -1005,11 +1067,12 @@
         const owner = state.players.find(p => p.id === cell.owner);
         const fill = owner ? owner.color : '#6c757d';
         const sel = selectedCountry === c.id || state.pendingAdvance?.from === c.id || pendingRegroupTarget === c.id;
+        const isAtkNode = state.lastAttack && (state.lastAttack.from === c.id || state.lastAttack.to === c.id);
         const isTarget = selectedCountry && !state.pendingAdvance && mode === 'attack' && countryById(selectedCountry).adj.includes(c.id) && cell.owner !== myId;
         const isFriendly = (selectedCountry && !state.pendingAdvance && mode === 'regroup' && countryById(selectedCountry).adj.includes(c.id) && cell.owner === myId)
           || state.pendingAdvance?.to === c.id;
         return `
-          <g class="node-group ${sel ? 'node-selected' : ''} ${isTarget ? 'node-target' : ''} ${isFriendly ? 'node-friendly' : ''}" data-cid="${c.id}">
+          <g class="node-group ${sel ? 'node-selected' : ''} ${isTarget ? 'node-target' : ''} ${isFriendly ? 'node-friendly' : ''} ${isAtkNode ? 'node-attacked' : ''}" data-cid="${c.id}">
             <title>${c.name} (${cell.troops})</title>
             <circle class="node-ring" cx="${c.x}" cy="${c.y}" r="14" />
             <circle class="node-fill" cx="${c.x}" cy="${c.y}" r="11.5" fill="${fill}" />
@@ -1055,6 +1118,22 @@
       }).join('');
 
       $('log-box').innerHTML = state.logs.map(l => `<div>${l}</div>`).join('');
+
+      const vBanner = $('victory-banner');
+      if (state.status === 'finished') {
+        const owners = [...new Set(Object.values(state.board).map(b => b.owner))];
+        const winner = state.players.find(p => p.id === owners[0]);
+        vBanner.classList.remove('hidden');
+        $('victory-title').textContent = `🏆 ¡Victoria de ${winner?.name || 'Jugador'}!`;
+        $('victory-sub').textContent = winner?.id === myId
+          ? 'Conquistaste los 50 territorios del mapa.'
+          : 'El tablero quedó bajo su dominio.';
+        $('btn-rematch').disabled = !(isHost || isSolo);
+        $('btn-rematch').onclick = () => sendAction({ type: 'REMATCH' });
+        $('btn-victory-lobby').onclick = () => { location.href = location.pathname; };
+      } else {
+        vBanner.classList.add('hidden');
+      }
     }
 
     function onCountryClick(cid) {
