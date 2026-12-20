@@ -452,7 +452,7 @@
   <header>
     <div class="brand">
       <span>🧭 TEG Patagonia</span>
-      <span class="badge">MAPA ANTIGUO · v9</span>
+      <span class="badge">MAPA ANTIGUO · v9.1</span>
     </div>
     <div class="row" style="flex:0 0 auto; gap:6px;">
       <button id="btn-calib" class="btn-ghost btn-sm hidden" title="Calibrar fichas">🎯 Calibrar</button>
@@ -590,7 +590,7 @@
     </section>
   </main>
 
-  <footer>ETI Patagonia — TEG Patagonia v9 (Reglas 40s + 3 Acciones + 10 Cartas SVG + P2P)</footer>
+  <footer>ETI Patagonia — TEG Patagonia v9.1 (Frentes de Ataque + 40s + 10 Cartas SVG + P2P)</footer>
 
   <script>
     const CONTINENTS = {
@@ -785,7 +785,7 @@
           status: 'waiting',
           players: [{ id: myId, name: getMyName(), color: COLORS[0], isHost: true, isBot: false, cards: [], shield: false }],
           board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false,
-          pendingAdvance: null, regroupedEdges: [], lastDice: null, lastAttack: null, timerLeft: 0, actionsLeft: 3, maxActions: 3, setupExpired: false, regroupExpired: false, deck: [], logs: []
+          pendingAdvance: null, regroupedEdges: [], attackedEdges: [], lastDice: null, lastAttack: null, timerLeft: 0, actionsLeft: 3, maxActions: 3, setupExpired: false, regroupExpired: false, deck: [], logs: []
         };
         setupWaitingUI();
         showView('waiting');
@@ -841,7 +841,7 @@
           { id: 'bot_2', name: '🤖 Bot Norte', color: COLORS[2], isHost: false, isBot: true, cards: [], shield: false }
         ],
         board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false,
-        pendingAdvance: null, regroupedEdges: [], lastDice: null, lastAttack: null, timerLeft: 0, actionsLeft: 3, maxActions: 3, setupExpired: false, regroupExpired: false, deck: [], logs: []
+        pendingAdvance: null, regroupedEdges: [], attackedEdges: [], lastDice: null, lastAttack: null, timerLeft: 0, actionsLeft: 3, maxActions: 3, setupExpired: false, regroupExpired: false, deck: [], logs: []
       };
       startGame();
     }
@@ -933,6 +933,7 @@
       state.conqueredThisTurn = false;
       state.pendingAdvance = null;
       state.regroupedEdges = [];
+      state.attackedEdges = [];
       state.lastDice = null;
       state.lastAttack = null;
       state.timerLeft = PHASE_SECONDS;
@@ -1025,6 +1026,7 @@
       state.maxActions = 3;
       state.conqueredThisTurn = false;
       state.regroupedEdges = [];
+      state.attackedEdges = [];
       state.timerLeft = 0;
       selectedCountry = null; pendingRegroupTarget = null; activeCardIdx = null;
       mode = 'reinforce';
@@ -1088,11 +1090,18 @@
         if (state.reinforcements === 0) { state.phase = 'attack'; stopPhaseTimer(); state.timerLeft = 0; }
         broadcastState();
       } else if (action.type === 'ATTACK') {
-        if (state.phase !== 'attack' || state.pendingAdvance || state.actionsLeft <= 0) return;
+        if (state.phase !== 'attack' || state.pendingAdvance) return;
         const from = state.board[action.from], to = state.board[action.to];
         const fc = countryById(action.from);
         if (!from || !to || from.owner !== pid || to.owner === pid || from.troops < 2 || !fc.adj.includes(action.to)) return;
-        state.actionsLeft -= 1;
+        const edge = action.from + '>' + action.to;
+        if (!Array.isArray(state.attackedEdges)) state.attackedEdges = [];
+        const isNewEdge = !state.attackedEdges.includes(edge);
+        if (isNewEdge && (state.actionsLeft ?? 0) <= 0) return;
+        if (isNewEdge) {
+          state.attackedEdges.push(edge);
+          state.actionsLeft = Math.max(0, (state.actionsLeft ?? 0) - 1);
+        }
 
         const atkCount = Math.min(3, from.troops - 1);
         const defCount = Math.min(3, to.troops);
@@ -1391,7 +1400,7 @@
         $('my-color-dot').style.background = me.color;
         $('my-color-text').textContent = `Sos ${me.name} · Tu color (${myOwned} países)`;
       }
-      $('actions-counter').textContent = `Acciones: ${state.actionsLeft ?? 3}/${state.maxActions ?? 3}`;
+      $('actions-counter').textContent = `Frentes/Mov: ${state.actionsLeft ?? 3}/${state.maxActions ?? 3} (repetir mismo objetivo no gasta)`;
       $('turn-indicator').innerHTML = isSetup
         ? '🛡️ Despliegue inicial (todos a la vez)'
         : (cur ? `<span class="dot" style="background:${cur.color}"></span>${cur.name}${isMyTurn ? ' (vos)' : ''}` : '-');
@@ -1437,7 +1446,7 @@
         : mode === 'regroup' ? 'REAGRUPAR activo: tocá origen → destino, luego clic en destino para pasar tropas'
         : 'Elegí ATACAR, REAGRUPAR o Terminar Turno';
       $('reinforce-info').textContent = state.reinforcements > 0 ? `+${state.reinforcements} tropas` : '';
-      $('btn-mode-attack').disabled = isSetup || isRegroup || !isMyTurn || !!state.pendingAdvance || state.reinforcements > 0 || (state.actionsLeft ?? 0) <= 0;
+      $('btn-mode-attack').disabled = isSetup || isRegroup || !isMyTurn || !!state.pendingAdvance || state.reinforcements > 0;
       $('btn-mode-regroup').disabled = isSetup || !isMyTurn || !!state.pendingAdvance || state.reinforcements > 0;
       $('btn-mode-attack').style.outline = mode === 'attack' ? '3px solid #ffd166' : 'none';
       $('btn-mode-regroup').style.outline = mode === 'regroup' ? '3px solid #ffd166' : 'none';
