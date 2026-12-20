@@ -413,6 +413,34 @@
       accent-color: #3f6a3e;
       cursor: pointer;
     }
+    
+    .my-color-banner {
+      background: linear-gradient(180deg, #fffaf0 0%, #f1dfb6 100%);
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-family: system-ui, sans-serif;
+      font-size: 0.86rem;
+      box-shadow: 0 3px 9px var(--shadow);
+    }
+    .priv-card img.card-svg {
+      width: 54px;
+      height: 54px;
+      object-fit: contain;
+      margin: 2px auto;
+      display: block;
+    }
+    .priv-card .desc-txt {
+      font-size: 0.68rem;
+      color: var(--ink-soft);
+      line-height: 1.2;
+    }
+
     .node-attacked .node-ring {
       stroke: #ff595e;
       stroke-width: 4.5;
@@ -424,7 +452,7 @@
   <header>
     <div class="brand">
       <span>🧭 TEG Patagonia</span>
-      <span class="badge">MAPA ANTIGUO · v8</span>
+      <span class="badge">MAPA ANTIGUO · v9</span>
     </div>
     <div class="row" style="flex:0 0 auto; gap:6px;">
       <button id="btn-calib" class="btn-ghost btn-sm hidden" title="Calibrar fichas">🎯 Calibrar</button>
@@ -480,6 +508,14 @@
 
     <!-- JUEGO -->
     <section id="game-view" class="hidden">
+      <div id="my-color-banner" class="my-color-banner">
+        <div>
+          <span id="my-color-dot" class="dot" style="width:16px;height:16px;"></span>
+          <strong id="my-color-text">Tu color: -</strong>
+        </div>
+        <div id="actions-counter" style="font-weight:800; color:var(--brass-dark);">Acciones: 3/3</div>
+      </div>
+
       <div class="status-bar">
         <div>
           <strong id="turn-indicator">Turno: -</strong>
@@ -554,7 +590,7 @@
     </section>
   </main>
 
-  <footer>ETI Patagonia — TEG Patagonia v8 (Responsive Real PC/Móvil + P2P)</footer>
+  <footer>ETI Patagonia — TEG Patagonia v9 (Reglas 40s + 3 Acciones + 10 Cartas SVG + P2P)</footer>
 
   <script>
     const CONTINENTS = {
@@ -620,9 +656,16 @@
     ];
 
     const PRIVILEGE_CARDS = [
-      { type: 'bomb',      title: 'Bombardeo',   ico: '💣', val: '-2', desc: 'Rival' },
-      { type: 'reinforce', title: 'Leva Extra',  ico: '🪖', val: '+3', desc: 'Tropas' },
-      { type: 'shield',    title: 'Fortificar',  ico: '🛡️', val: '+1', desc: 'Defensa' }
+      { type: 'nuke',          title: 'Bomba Nuclear',     img: 'assets/bomba-nuclear.svg',     val: '-9 / -1', desc: 'Mundo + limítrofes' },
+      { type: 'missile',       title: 'Misilístico',       img: 'assets/ataque-misil.svg',      val: '-10%',    desc: 'País objetivo' },
+      { type: 'valkyrie',      title: 'Valkiria',          img: 'assets/valkiria.svg',          val: '-1/país', desc: 'Penalización propia' },
+      { type: 'airlift',       title: 'Aerotransportada',  img: 'assets/aereotransportada.svg', val: '3 tropas',desc: 'Propio o asalto' },
+      { type: 'extra_move',    title: 'Mov. Extra',        img: 'assets/movimiento-extra.svg',  val: '+1 acc',  desc: 'Si tenés tropas' },
+      { type: 'air_strike',    title: 'Ataque Aéreo',      img: 'assets/ataque-aereo.svg',      val: '-1',      desc: 'Solo limítrofe' },
+      { type: 'artillery',     title: 'Artillería',        img: 'assets/ataque-artilleria.svg', val: '-2',      desc: 'Solo limítrofe' },
+      { type: 'reinforce_1',   title: 'Refuerzo 1',        img: 'assets/refuerzo-1.svg',        val: '+2',      desc: 'Tropas extra' },
+      { type: 'reinforce_2',   title: 'Refuerzo 2',        img: 'assets/refuerzo-2.svg',        val: '+3',      desc: 'Tropas extra' },
+      { type: 'reinforce_3',   title: 'Refuerzo 3',        img: 'assets/refuerzo-3.svg',        val: '+4',      desc: 'Tropas extra' }
     ];
 
     const COLORS = ['#9e2a2b', '#2b5876', '#3f6a3e', '#c67c2a', '#6d4c7d', '#1f7a8c'];
@@ -654,7 +697,7 @@
     let activeCardIdx = null;
     let mode = 'reinforce';
     let timerHandle = null;
-    const PHASE_SECONDS = 15;
+    const PHASE_SECONDS = 40;
 
     const $ = id => document.getElementById(id);
     const countryById = id => COUNTRIES.find(c => c.id === id);
@@ -742,7 +785,7 @@
           status: 'waiting',
           players: [{ id: myId, name: getMyName(), color: COLORS[0], isHost: true, isBot: false, cards: [], shield: false }],
           board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false,
-          pendingAdvance: null, regroupedEdges: [], lastDice: null, lastAttack: null, timerLeft: 0, logs: []
+          pendingAdvance: null, regroupedEdges: [], lastDice: null, lastAttack: null, timerLeft: 0, actionsLeft: 3, maxActions: 3, setupExpired: false, regroupExpired: false, deck: [], logs: []
         };
         setupWaitingUI();
         showView('waiting');
@@ -798,7 +841,7 @@
           { id: 'bot_2', name: '🤖 Bot Norte', color: COLORS[2], isHost: false, isBot: true, cards: [], shield: false }
         ],
         board: {}, turnIdx: 0, phase: 'reinforce', reinforcements: 0, conqueredThisTurn: false,
-        pendingAdvance: null, regroupedEdges: [], lastDice: null, lastAttack: null, timerLeft: 0, logs: []
+        pendingAdvance: null, regroupedEdges: [], lastDice: null, lastAttack: null, timerLeft: 0, actionsLeft: 3, maxActions: 3, setupExpired: false, regroupExpired: false, deck: [], logs: []
       };
       startGame();
     }
@@ -829,17 +872,26 @@
 
     function calcReinforcements(pid) {
       const owned = COUNTRIES.filter(c => state.board[c.id]?.owner === pid);
-      let bonus = Math.max(3, Math.floor(owned.length / 2));
-      for (const [ck, cdata] of Object.entries(CONTINENTS)) {
+      if (!owned.length) return 0;
+      let bonus = Math.floor(owned.length / 2);
+      for (const ck of Object.keys(CONTINENTS)) {
         const all = COUNTRIES.filter(c => c.cont === ck);
-        if (all.every(c => state.board[c.id]?.owner === pid)) bonus += cdata.bonus;
+        if (all.length && all.every(c => state.board[c.id]?.owner === pid)) bonus += 3;
       }
-      return bonus;
+      return Math.max(1, bonus);
     }
 
+    function buildDeck() {
+      return PRIVILEGE_CARDS.map(c => ({ ...c })).sort(() => Math.random() - 0.5);
+    }
     function drawCard(p) {
-      const tpl = PRIVILEGE_CARDS[Math.floor(Math.random() * PRIVILEGE_CARDS.length)];
-      p.cards.push({ ...tpl });
+      if (!Array.isArray(state.deck) || state.deck.length === 0) state.deck = buildDeck();
+      if (!p.cards) p.cards = [];
+      if (p.cards.length >= 5) return false;
+      const card = state.deck.pop();
+      if (!card) return false;
+      p.cards.push(card);
+      return true;
     }
 
     function startGame() {
@@ -850,14 +902,16 @@
       shuffled.forEach((c, i) => {
         state.board[c.id] = { owner: state.players[i % state.players.length].id, troops: 2 };
       });
+      state.deck = buildDeck();
       state.players.forEach(p => {
         p.cards = [];
         p.shield = false;
         p.initPool = 5;
         p.ready = !!p.isBot;
-        drawCard(p);
+        p.regroupReady = !!p.isBot;
+        const initialCount = Math.floor(Math.random() * 3); // 0, 1 o 2 cartas sin repetir
+        for (let k = 0; k < initialCount; k++) drawCard(p);
       });
-      // Bots auto-distribute their initial 5 troops immediately
       state.players.filter(p => p.isBot).forEach(bot => {
         const mine = COUNTRIES.filter(c => state.board[c.id].owner === bot.id);
         while (bot.initPool > 0 && mine.length) {
@@ -866,10 +920,15 @@
           bot.initPool -= 1;
         }
         bot.ready = true;
+        bot.regroupReady = true;
       });
       state.status = 'playing';
       state.turnIdx = 0;
       state.phase = 'setup';
+      state.setupExpired = false;
+      state.regroupExpired = false;
+      state.actionsLeft = 3;
+      state.maxActions = 3;
       state.reinforcements = 0;
       state.conqueredThisTurn = false;
       state.pendingAdvance = null;
@@ -877,7 +936,7 @@
       state.lastDice = null;
       state.lastAttack = null;
       state.timerLeft = PHASE_SECONDS;
-      state.logs = ['🛡️ ¡Despliegue inicial! Repartí tus 5 tropas y tildá "Estoy listo" (15s).'];
+      state.logs = ['🛡️ ¡Despliegue inicial! Tenés 40s para poner tus tropas y tildar "Estoy listo".'];
       showView('game');
       startPhaseTimer();
       broadcastState();
@@ -887,23 +946,30 @@
       if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
     }
 
-    function startPhaseTimer() {
+    function startPhaseTimer(seconds = PHASE_SECONDS) {
       stopPhaseTimer();
       if (!isHost && !isSolo) return;
-      state.timerLeft = PHASE_SECONDS;
+      if (state.phase === 'attack') {
+        state.timerLeft = 0;
+        broadcastState();
+        return;
+      }
+      state.timerLeft = seconds;
       timerHandle = setInterval(() => {
         if (state.status !== 'playing') { stopPhaseTimer(); return; }
+        if (state.phase === 'attack') { stopPhaseTimer(); return; }
         state.timerLeft = Math.max(0, (state.timerLeft || 0) - 1);
         if (state.timerLeft <= 0) {
+          stopPhaseTimer();
           if (state.phase === 'setup') {
-            autoFinishSetup();
-          } else {
+            state.setupExpired = true;
+            addLog('⏱ Se acabaron los 40s de despliegue. Las tropas restantes quedan almacenadas. Marcá "Estoy listo" para avanzar.');
+            broadcastState();
+          } else if (state.phase === 'regroup') {
+            state.regroupExpired = true;
             const cur = state.players[state.turnIdx];
-            if (cur && !cur.isBot) {
-              if (state.pendingAdvance) state.pendingAdvance = null;
-              addLog(`⏱ Tiempo agotado para ${cur.name}. Pasa al siguiente jugador.`);
-              advanceToNextPlayer();
-            }
+            addLog(`⏱ Tiempo de reagrupar agotado para ${cur?.name || 'jugador'}. Marcá "Estoy listo" para terminar el turno.`);
+            broadcastState();
           }
         } else {
           broadcastState();
@@ -911,50 +977,58 @@
       }, 1000);
     }
 
-    function autoFinishSetup() {
-      // Distribute any leftover initial troops for human players
-      state.players.forEach(p => {
-        const mine = COUNTRIES.filter(c => state.board[c.id].owner === p.id);
-        while ((p.initPool || 0) > 0 && mine.length) {
-          const pick = mine[Math.floor(Math.random() * mine.length)];
-          state.board[pick.id].troops += 1;
-          p.initPool -= 1;
-        }
-        p.ready = true;
-      });
-      state.phase = 'reinforce';
-      state.turnIdx = 0;
-      const first = state.players[0];
-      state.reinforcements = calcReinforcements(first.id);
-      state.timerLeft = PHASE_SECONDS;
-      mode = 'reinforce';
-      addLog(`⚔️ ¡Comienza la batalla! Turno de ${first.name} (+${state.reinforcements} tropas)`);
-      startPhaseTimer();
-      broadcastState();
-      maybeRunBot();
+    function finishSetupIfReady() {
+      if (state.players.every(pl => pl.ready)) {
+        stopPhaseTimer();
+        state.phase = 'reinforce';
+        state.setupExpired = false;
+        state.turnIdx = 0;
+        const first = state.players[0];
+        state.reinforcements = calcReinforcements(first.id);
+        state.actionsLeft = 3;
+        state.maxActions = 3;
+        state.timerLeft = 0;
+        mode = 'reinforce';
+        addLog(`⚔️ ¡Comienza la batalla! Turno de ${first.name} (+${state.reinforcements} tropas)`);
+        broadcastState();
+        maybeRunBot();
+      } else {
+        broadcastState();
+      }
+    }
+
+    function playerHasActionCapacity(pid) {
+      return COUNTRIES.some(c => state.board[c.id]?.owner === pid && state.board[c.id].troops >= 2);
     }
 
     function advanceToNextPlayer() {
+      stopPhaseTimer();
       const cur = state.players[state.turnIdx];
-      if (state.conqueredThisTurn && cur && cur.cards.length < 5) {
-        drawCard(cur);
-        addLog(`🃏 ${cur.name} recibió carta de privilegio`);
+      if (cur && Array.isArray(cur.cards)) {
+        const beforeLen = cur.cards.length;
+        cur.cards = cur.cards.filter(card => !(card.type === 'extra_move' && !playerHasActionCapacity(cur.id)));
+        if (cur.cards.length < beforeLen) addLog(`🃏 ${cur.name} perdió Movimiento Extra por falta de tropas.`);
+      }
+      if (state.conqueredThisTurn && cur && cur.cards.length < 5 && Math.random() < 0.75) {
+        if (drawCard(cur)) addLog(`🃏 ${cur.name} recibió una carta de privilegio`);
       }
       let tries = 0;
       do { state.turnIdx = (state.turnIdx + 1) % state.players.length; tries++; }
       while (!COUNTRIES.some(c => state.board[c.id]?.owner === state.players[state.turnIdx].id) && tries < 8);
       const np = state.players[state.turnIdx];
       np.shield = false;
+      np.regroupReady = !!np.isBot;
+      state.regroupExpired = false;
       state.phase = 'reinforce';
       state.reinforcements = calcReinforcements(np.id);
+      state.actionsLeft = 3;
+      state.maxActions = 3;
       state.conqueredThisTurn = false;
       state.regroupedEdges = [];
-      state.timerLeft = PHASE_SECONDS;
+      state.timerLeft = 0;
       selectedCountry = null; pendingRegroupTarget = null; activeCardIdx = null;
       mode = 'reinforce';
       addLog(`➡️ Turno de ${np.name} (+${state.reinforcements} tropas)`);
-      if (np.isBot) stopPhaseTimer();
-      else startPhaseTimer();
       broadcastState();
       maybeRunBot();
     }
@@ -968,7 +1042,7 @@
         const p = state.players.find(pl => pl.id === pid);
         if (!p) return;
         if (action.type === 'SETUP_PLACE') {
-          if ((p.initPool || 0) <= 0 || p.ready) return;
+          if (state.setupExpired || (p.initPool || 0) <= 0 || p.ready) return;
           const cell = state.board[action.countryId];
           if (!cell || cell.owner !== pid) return;
           cell.troops += 1;
@@ -978,11 +1052,7 @@
         } else if (action.type === 'SET_READY') {
           p.ready = !!action.ready;
           playTone(p.ready ? 640 : 380, 0.07);
-          if (state.players.every(pl => pl.ready)) {
-            autoFinishSetup();
-          } else {
-            broadcastState();
-          }
+          finishSetupIfReady();
         }
         return;
       }
@@ -990,20 +1060,39 @@
       const cur = state.players[state.turnIdx];
       if (!cur || cur.id !== pid) return;
 
-      if (action.type === 'SET_MODE_TIMER') { state.timerLeft = PHASE_SECONDS; broadcastState(); } else if (action.type === 'REINFORCE') {
+      if (action.type === 'ENTER_REGROUP') {
+        if (state.pendingAdvance) return;
+        state.phase = 'regroup';
+        state.regroupExpired = false;
+        cur.regroupReady = false;
+        mode = 'regroup';
+        selectedCountry = null;
+        pendingRegroupTarget = null;
+        startPhaseTimer(PHASE_SECONDS);
+        broadcastState();
+      } else if (action.type === 'SET_REGROUP_READY') {
+        cur.regroupReady = !!action.ready;
+        if (cur.regroupReady) {
+          if (state.pendingAdvance) state.pendingAdvance = null;
+          advanceToNextPlayer();
+        } else {
+          broadcastState();
+        }
+      } else if (action.type === 'REINFORCE') {
         if (state.phase !== 'reinforce' || state.reinforcements <= 0 || state.pendingAdvance) return;
         const cell = state.board[action.countryId];
         if (!cell || cell.owner !== pid) return;
         cell.troops += 1;
         state.reinforcements -= 1;
         playTone(520, 0.06);
-        if (state.reinforcements === 0) { state.phase = 'attack'; state.timerLeft = PHASE_SECONDS; }
+        if (state.reinforcements === 0) { state.phase = 'attack'; stopPhaseTimer(); state.timerLeft = 0; }
         broadcastState();
       } else if (action.type === 'ATTACK') {
-        if (state.phase !== 'attack' || state.pendingAdvance) return;
+        if (state.phase !== 'attack' || state.pendingAdvance || state.actionsLeft <= 0) return;
         const from = state.board[action.from], to = state.board[action.to];
         const fc = countryById(action.from);
         if (!from || !to || from.owner !== pid || to.owner === pid || from.troops < 2 || !fc.adj.includes(action.to)) return;
+        state.actionsLeft -= 1;
 
         const atkCount = Math.min(3, from.troops - 1);
         const defCount = Math.min(3, to.troops);
@@ -1054,29 +1143,102 @@
           state.pendingAdvance = null; selectedCountry = null; broadcastState();
         }
       } else if (action.type === 'REGROUP_STEP') {
-        if (state.pendingAdvance) return;
+        if (state.pendingAdvance || state.regroupExpired || state.actionsLeft <= 0) return;
         const from = state.board[action.from], to = state.board[action.to];
         const fc = countryById(action.from);
         if (!from || !to || from.owner !== pid || to.owner !== pid || !fc.adj.includes(action.to) || from.troops <= 1) return;
         from.troops -= 1; to.troops += 1;
+        if (!state.regroupedEdges.includes(action.from + '>' + action.to)) {
+          state.regroupedEdges.push(action.from + '>' + action.to);
+          state.actionsLeft = Math.max(0, state.actionsLeft - 1);
+        }
         playTone(540, 0.06); broadcastState();
       } else if (action.type === 'CARD') {
         if (state.pendingAdvance) return;
         const card = cur.cards[action.idx];
         if (!card) return;
-        if (card.type === 'reinforce') {
-          state.reinforcements += 3; state.phase = 'reinforce';
-          addLog(`🪖 ${cur.name} jugó Leva Extra (+3)`);
+        const tId = action.target;
+        const tc = countryById(tId);
+        const t = tId ? state.board[tId] : null;
+        if (card.type === 'nuke') {
+          if (!t || !tc) return;
+          const prev = t.troops;
+          const rem = prev - 9;
+          if (rem <= 0) {
+            t.owner = null; t.troops = 0;
+            addLog(`☢️ ${cur.name} lanzó Bomba Nuclear sobre ${tc.name} (quedó sin dueño)`);
+          } else {
+            t.troops = rem;
+            addLog(`☢️ ${cur.name} lanzó Bomba Nuclear sobre ${tc.name} (-9 tropas)`);
+          }
+          tc.adj.forEach(adjId => {
+            const ac = state.board[adjId];
+            if (!ac || ac.troops <= 0) return;
+            if (ac.owner === pid) ac.troops = Math.max(1, ac.troops - 1);
+            else {
+              ac.troops -= 1;
+              if (ac.troops <= 0) { ac.owner = null; ac.troops = 0; }
+            }
+          });
+          checkVictory();
           cur.cards.splice(action.idx, 1);
-        } else if (card.type === 'shield') {
-          cur.shield = true;
-          addLog(`🛡️ ${cur.name} activó Fortificar (+1 defensa)`);
+        } else if (card.type === 'missile') {
+          if (!t || !tc || t.owner === pid) return;
+          const drop = Math.max(1, Math.floor(t.troops * 0.1));
+          t.troops = Math.max(1, t.troops - drop);
+          addLog(`🚀 ${cur.name} lanzó Bombardeo Misilístico sobre ${tc.name} (-${drop})`);
           cur.cards.splice(action.idx, 1);
-        } else if (card.type === 'bomb' && action.target) {
-          const t = state.board[action.target];
-          if (!t || t.owner === pid) return;
+        } else if (card.type === 'valkyrie') {
+          let hits = 0;
+          COUNTRIES.forEach(c => {
+            const b = state.board[c.id];
+            if (b && b.owner === pid && b.troops > 1) { b.troops -= 1; hits++; }
+          });
+          addLog(`⚔️ Valkiria golpeó a ${cur.name} (-1 tropa en ${hits} países)`);
+          cur.cards.splice(action.idx, 1);
+        } else if (card.type === 'airlift') {
+          if (!t || !tc) return;
+          if (t.owner === pid) {
+            t.troops += 3;
+            addLog(`🚁 ${cur.name} usó Aerotransportada (+3 en ${tc.name})`);
+          } else {
+            const diff = 3 - t.troops;
+            if (diff > 0) {
+              t.owner = pid; t.troops = diff;
+              state.conqueredThisTurn = true;
+              addLog(`🚁 ${cur.name} conquistó ${tc.name} con Aerotransportada (${diff} restantes)`);
+              checkVictory();
+            } else {
+              t.troops = Math.max(1, t.troops - 3);
+              addLog(`🚁 ${cur.name} asaltó ${tc.name} con Aerotransportada (defensa: ${t.troops})`);
+            }
+          }
+          cur.cards.splice(action.idx, 1);
+        } else if (card.type === 'extra_move') {
+          if (!playerHasActionCapacity(pid)) return;
+          state.actionsLeft += 1;
+          state.maxActions += 1;
+          addLog(`⚡ ${cur.name} ganó +1 movimiento extra`);
+          cur.cards.splice(action.idx, 1);
+        } else if (card.type === 'air_strike') {
+          if (!t || !tc || t.owner === pid) return;
+          const hasAdjOwn = tc.adj.some(a => state.board[a]?.owner === pid);
+          if (!hasAdjOwn) return;
+          t.troops = Math.max(1, t.troops - 1);
+          addLog(`✈️ ${cur.name} hizo Ataque Aéreo en ${tc.name} (-1)`);
+          cur.cards.splice(action.idx, 1);
+        } else if (card.type === 'artillery') {
+          if (!t || !tc || t.owner === pid) return;
+          const hasAdjOwn = tc.adj.some(a => state.board[a]?.owner === pid);
+          if (!hasAdjOwn) return;
           t.troops = Math.max(1, t.troops - 2);
-          addLog(`💣 ${cur.name} bombardeó ${countryById(action.target).name} (-2)`);
+          addLog(`🎯 ${cur.name} hizo Ataque Artillería en ${tc.name} (-2)`);
+          cur.cards.splice(action.idx, 1);
+        } else if (card.type === 'reinforce_1' || card.type === 'reinforce_2' || card.type === 'reinforce_3') {
+          const add = card.type === 'reinforce_1' ? 2 : card.type === 'reinforce_2' ? 3 : 4;
+          state.reinforcements += add;
+          state.phase = 'reinforce';
+          addLog(`🪖 ${cur.name} jugó ${card.title} (+${add} tropas)`);
           cur.cards.splice(action.idx, 1);
         }
         playTone(680, 0.14, 'triangle');
@@ -1223,28 +1385,46 @@
       const me = state.players.find(p => p.id === myId);
 
       const isSetup = state.phase === 'setup';
+      const isRegroup = state.phase === 'regroup';
+      const myOwned = COUNTRIES.filter(c => state.board[c.id]?.owner === myId).length;
+      if (me) {
+        $('my-color-dot').style.background = me.color;
+        $('my-color-text').textContent = `Sos ${me.name} · Tu color (${myOwned} países)`;
+      }
+      $('actions-counter').textContent = `Acciones: ${state.actionsLeft ?? 3}/${state.maxActions ?? 3}`;
       $('turn-indicator').innerHTML = isSetup
         ? '🛡️ Despliegue inicial (todos a la vez)'
         : (cur ? `<span class="dot" style="background:${cur.color}"></span>${cur.name}${isMyTurn ? ' (vos)' : ''}` : '-');
       const tBadge = $('timer-badge');
-      if (state.status === 'playing' && (!cur?.isBot || isSetup)) {
+      if (state.status === 'playing' && (isSetup || (isRegroup && !cur?.isBot))) {
         tBadge.classList.remove('hidden');
         tBadge.textContent = `⏱ ${state.timerLeft || 0}s`;
-        tBadge.classList.toggle('urgent', (state.timerLeft || 0) <= 5);
+        tBadge.classList.toggle('urgent', (state.timerLeft || 0) <= 8);
       } else {
         tBadge.classList.add('hidden');
       }
       const rPanel = $('ready-panel');
-      if (isSetup && state.status === 'playing') {
+      if (state.status === 'playing' && isSetup) {
         rPanel.classList.remove('hidden');
         const readyCount = state.players.filter(pl => pl.ready).length;
-        $('ready-title').textContent = `🛡️ Despliegue inicial — Te quedan ${me?.initPool || 0} tropas`;
-        $('ready-sub').textContent = me?.ready
-          ? 'Ya estás listo. Esperando a los demás jugadores...'
-          : 'Tocá tus países para distribuir tropas y tildá "Estoy listo" (15s).';
+        $('ready-title').textContent = state.setupExpired
+          ? `⏱ Tiempo agotado — Almacenadas: ${me?.initPool || 0} tropas`
+          : `🛡️ Despliegue inicial — Te quedan ${me?.initPool || 0} tropas`;
+        $('ready-sub').textContent = state.setupExpired
+          ? 'No podés poner más tropas ahora. Marcá "Estoy listo" para avanzar.'
+          : me?.ready ? 'Ya estás listo. Esperando a los demás...' : 'Tocá tus países para repartir tropas (40s) y tildá "Estoy listo".';
         $('ready-status').textContent = `Listos: ${readyCount}/${state.players.length}`;
         $('chk-ready').checked = !!me?.ready;
         $('chk-ready').onchange = () => sendAction({ type: 'SET_READY', ready: $('chk-ready').checked });
+      } else if (state.status === 'playing' && isRegroup && isMyTurn) {
+        rPanel.classList.remove('hidden');
+        $('ready-title').textContent = state.regroupExpired ? '⏱ Tiempo de reagrupar agotado' : '🔄 Fase de reagrupar (40s)';
+        $('ready-sub').textContent = state.regroupExpired
+          ? 'No podés mover más tropas hasta el próximo turno. Marcá "Estoy listo" para pasar.'
+          : 'Mové tus tropas y tildá "Estoy listo" para terminar tu turno.';
+        $('ready-status').textContent = '';
+        $('chk-ready').checked = !!me?.regroupReady;
+        $('chk-ready').onchange = () => sendAction({ type: 'SET_REGROUP_READY', ready: $('chk-ready').checked });
       } else {
         rPanel.classList.add('hidden');
       }
@@ -1257,7 +1437,7 @@
         : mode === 'regroup' ? 'REAGRUPAR activo: tocá origen → destino, luego clic en destino para pasar tropas'
         : 'Elegí ATACAR, REAGRUPAR o Terminar Turno';
       $('reinforce-info').textContent = state.reinforcements > 0 ? `+${state.reinforcements} tropas` : '';
-      $('btn-mode-attack').disabled = isSetup || !isMyTurn || !!state.pendingAdvance || state.reinforcements > 0;
+      $('btn-mode-attack').disabled = isSetup || isRegroup || !isMyTurn || !!state.pendingAdvance || state.reinforcements > 0 || (state.actionsLeft ?? 0) <= 0;
       $('btn-mode-regroup').disabled = isSetup || !isMyTurn || !!state.pendingAdvance || state.reinforcements > 0;
       $('btn-mode-attack').style.outline = mode === 'attack' ? '3px solid #ffd166' : 'none';
       $('btn-mode-regroup').style.outline = mode === 'regroup' ? '3px solid #ffd166' : 'none';
@@ -1325,19 +1505,20 @@
         <div class="priv-card ${activeCardIdx === i ? 'active' : ''}" data-cidx="${i}">
           <div class="hdr">${card.title}</div>
           <div class="body">
-            <div style="font-size:1.3rem;">${card.ico}</div>
+            <img class="card-svg" src="${card.img}" alt="${card.title}" onerror="this.style.display='none'" />
             <div class="val">${card.val}</div>
-            <div style="color:var(--ink-soft)">${card.desc}</div>
+            <div class="desc-txt">${card.desc}</div>
           </div>
         </div>
-      `).join('') || '<span style="color:var(--ink-soft); font-size:0.8rem;">Conquistá un país para ganar una carta.</span>';
+      `).join('') || '<span style="color:var(--ink-soft); font-size:0.8rem;">Sin cartas en mano (se obtienen al azar o al conquistar).</span>';
 
       $('cards-tray').querySelectorAll('.priv-card').forEach(el => {
         el.onclick = () => {
-          if (!isMyTurn || state.pendingAdvance) return;
+          if (!isMyTurn || state.pendingAdvance || isSetup) return;
           const idx = Number(el.getAttribute('data-cidx'));
           const card = me.cards[idx];
-          if (card.type === 'bomb') { activeCardIdx = activeCardIdx === idx ? null : idx; render(); }
+          const needsTarget = ['nuke', 'missile', 'airlift', 'air_strike', 'artillery'].includes(card.type);
+          if (needsTarget) { activeCardIdx = activeCardIdx === idx ? null : idx; render(); }
           else sendAction({ type: 'CARD', idx });
         };
       });
@@ -1380,7 +1561,11 @@
       const cur = state.players[state.turnIdx];
       if (!cur || cur.id !== myId || state.pendingAdvance) return;
       if (activeCardIdx !== null) {
-        if (state.board[cid].owner !== myId) { sendAction({ type: 'CARD', idx: activeCardIdx, target: cid }); activeCardIdx = null; }
+        const card = state.players.find(p => p.id === myId)?.cards?.[activeCardIdx];
+        if (!card) { activeCardIdx = null; return; }
+        const owner = state.board[cid]?.owner;
+        const ok = card.type === 'airlift' ? true : (owner !== myId);
+        if (ok) { sendAction({ type: 'CARD', idx: activeCardIdx, target: cid }); activeCardIdx = null; }
         return;
       }
       if (state.reinforcements > 0) {
@@ -1409,7 +1594,7 @@
     }
 
     $('btn-mode-attack').onclick = () => { selectedCountry = null; pendingRegroupTarget = null; mode = 'attack'; render(); };
-    $('btn-mode-regroup').onclick = () => { selectedCountry = null; pendingRegroupTarget = null; mode = 'regroup'; sendAction({ type: 'SET_MODE_TIMER' }); render(); };
+    $('btn-mode-regroup').onclick = () => { sendAction({ type: 'ENTER_REGROUP' }); };
     $('btn-end-turn').onclick = () => sendAction({ type: 'END_TURN' });
   </script>
 </body>
