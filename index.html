@@ -4,8 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ETI Patagonia — Espacio de Tecnología e Innovación</title>
-  <meta name="description" content="ETI Patagonia — Espacio de Tecnología e Innovación. Proyectos, aplicaciones, Arduino, recursos docentes y más.">
+  <meta name="description" content="ETI Patagonia — Espacio de Tecnología e Innovación. Proyectos, aplicaciones, Arduino, recursos docentes y uPLC.">
+  <meta name="theme-color" content="#060b16">
+  <link rel="icon" href="img/favicon.ico" type="image/x-icon">
 
+  <!-- Google Fonts para el Header y Hero -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 y Bootstrap Icons (para las secciones de la web actual) -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 
@@ -15,30 +23,273 @@
     body {
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       background: #f8f9fc;
+      margin: 0;
+      overflow-x: hidden;
     }
 
-    /* ===== NAVBAR ===== */
-    .navbar-brand img { transition: transform .3s; }
-    .navbar-brand img:hover { transform: scale(1.08); }
+    /* ============================================================
+       HEADER PILL (Estilo mejoraWEB_ETI con enlaces de la web actual)
+       ============================================================ */
+    .eti-header {
+      position: fixed;
+      top: 16px;
+      left: 0;
+      right: 0;
+      z-index: 1050;
+      padding: 0 16px;
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+    }
+    .eti-nav-pill {
+      max-width: 1140px;
+      margin: 0 auto;
+      height: 56px;
+      padding: 0 10px 0 20px;
+      background: rgba(6, 11, 22, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .eti-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #fff;
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+    .eti-brand:hover { color: #fff; }
+    .eti-brand img { height: 28px; width: auto; }
 
-    /* ===== HERO (solo texto) ===== */
-    .hero {
-      background: linear-gradient(135deg, #0b1a33 0%, #1a2f4e 50%, #0d2137 100%);
-      padding: 2.8rem 0 2.2rem;
+    .eti-nav-links {
+      display: none;
+      align-items: center;
+      gap: 28px;
+      font-size: 0.9rem;
+    }
+    .eti-nav-links a {
+      color: rgba(255, 255, 255, 0.75);
+      text-decoration: none;
+      transition: color 0.2s;
       position: relative;
-      overflow: hidden;
     }
-    .hero::before {
+    .eti-nav-links a::after {
       content: "";
+      display: block;
+      height: 2px;
+      width: 0;
+      background: #c6ff3d;
+      transition: width 0.25s;
+      margin-top: 2px;
+    }
+    .eti-nav-links a:hover { color: #fff; }
+    .eti-nav-links a:hover::after { width: 100%; }
+
+    .eti-nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .eti-btn-ingresar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #c6ff3d;
+      color: #060b16;
+      font-size: 0.875rem;
+      font-weight: 700;
+      padding: 0 14px 0 16px;
+      height: 40px;
+      border-radius: 9999px;
+      text-decoration: none;
+      transition: background 0.2s;
+    }
+    .eti-btn-ingresar:hover {
+      background: #fff;
+      color: #060b16;
+    }
+    .eti-menu-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      border: none;
+      background: transparent;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .eti-menu-btn:hover { background: rgba(255, 255, 255, 0.1); }
+
+    .eti-mobile-menu {
+      display: none;
+      max-width: 1140px;
+      margin: 8px auto 0;
+      background: #060b16;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 24px;
+      padding: 12px;
+    }
+    .eti-mobile-menu.show { display: block; }
+    .eti-mobile-menu a {
+      display: block;
+      padding: 12px 16px;
+      border-radius: 12px;
+      color: #fff;
+      text-decoration: none;
+      font-size: 1.05rem;
+    }
+    .eti-mobile-menu a:hover { background: rgba(255, 255, 255, 0.08); }
+
+    @media (min-width: 992px) {
+      .eti-nav-links { display: flex; }
+      .eti-menu-btn { display: none; }
+      .eti-mobile-menu { display: none !important; }
+    }
+
+    /* ============================================================
+       HERO (Primera capa con canvas de circuitos, sin métricas ni imagen duplicada)
+       ============================================================ */
+    .eti-hero {
+      position: relative;
+      min-height: 78vh;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      background: #060b16;
+      color: #fff;
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      padding: 130px 20px 80px;
+    }
+    #circuit {
       position: absolute;
       inset: 0;
-      background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
-      opacity: 0.5;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .eti-hero-inner {
+      position: relative;
+      z-index: 2;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+      gap: 40px;
+      align-items: center;
+    }
+    .eti-hero-logo-wrap {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .eti-hero-logo {
+      width: 100%;
+      max-width: 490px;
+      height: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.55));
+    }
+    @media (max-width: 991px) {
+      .eti-hero-inner {
+        grid-template-columns: 1fr;
+        gap: 32px;
+      }
+      .eti-hero-logo {
+        max-width: 360px;
+      }
+    }
+    .eti-kicker {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 0.85rem;
+      color: #c6ff3d;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0;
+    }
+    .eti-kicker-dot {
+      width: 8px;
+      height: 8px;
+      background: #c6ff3d;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .eti-kicker-sub { color: rgba(255, 255, 255, 0.45); }
+
+    .eti-hero-title {
+      margin: 22px 0 0;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 0.94;
+      font-size: clamp(2.8rem, 8.2vw, 6.8rem);
+      color: #fff;
+    }
+    .outline-text {
+      color: transparent;
+      -webkit-text-stroke: 2px #fff;
+    }
+    @media (max-width: 640px) {
+      .outline-text { -webkit-text-stroke: 1.5px #fff; }
+    }
+    .eti-lime { color: #c6ff3d; }
+    .blink { animation: blink 1.2s steps(2) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    .eti-rot-line {
+      margin: 28px 0 0;
+      font-size: clamp(1.2rem, 2.5vw, 1.55rem);
+      color: rgba(255, 255, 255, 0.85);
+      font-weight: 500;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .rot {
+      display: inline-block;
+      height: 1.25em;
+      overflow: hidden;
+      vertical-align: bottom;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      color: #c6ff3d;
+      font-weight: 700;
+    }
+    .rot-inner {
+      display: block;
+      transition: transform 0.55s cubic-bezier(0.7, 0, 0.2, 1);
+    }
+    .rot-inner span {
+      display: block;
+      height: 1.25em;
+      line-height: 1.25em;
     }
 
-    /* ===== SECCIÓN LOGO + ICONOS ===== */
+    .eti-hero-desc {
+      margin: 20px 0 0;
+      max-width: 600px;
+      color: rgba(255, 255, 255, 0.65);
+      line-height: 1.65;
+      font-size: 1.05rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .blink { animation: none; }
+      html { scroll-behavior: auto; }
+    }
+
+    /* ============================================================
+       SECCIONES DE LA WEB ACTUAL (index_2.html intacto)
+       ============================================================ */
     .logo-icons-section {
-      padding: 3rem 0;
+      padding: 3.5rem 0;
       background: #f8f9fc;
     }
     .logo-grande {
@@ -96,8 +347,6 @@
       .logo-grande img { max-height: 300px; }
     }
 
-    .icon-grid { }
-
     .icon-btn-card {
       background: #fff;
       border-radius: 18px;
@@ -116,7 +365,6 @@
       transform: translateY(-6px);
       box-shadow: 0 12px 32px rgba(0,0,0,.12);
     }
-
     .icon-btn-card .icon-wrap {
       width: 90px;
       height: 90px;
@@ -129,26 +377,22 @@
       transition: background .3s;
     }
     .icon-btn-card:hover .icon-wrap { background: #dbe5ff; }
-
     .icon-btn-card .icon-wrap img {
       max-width: 54px;
       max-height: 54px;
     }
-
     .icon-btn-card h5 {
       font-weight: 700;
       font-size: 1.1rem;
       color: #0b1a33;
       margin-bottom: .4rem;
     }
-
     .icon-btn-card p {
       font-size: .85rem;
       color: #5a6a7a;
       line-height: 1.5;
       margin-bottom: 1.2rem;
     }
-
     .icon-btn-card .btn-icon-link {
       display: inline-flex;
       align-items: center;
@@ -181,9 +425,7 @@
       border: 1px solid rgba(0,0,0,.04);
       max-width: 420px;
     }
-    .destacado-card .card-body {
-      padding: 1.2rem;
-    }
+    .destacado-card .card-body { padding: 1.2rem; }
     .destacado-card h5 {
       font-weight: 700;
       color: #0b1a33;
@@ -209,6 +451,8 @@
       height: 100%;
       border: none;
     }
+
+    /* ===== SPONSORS ===== */
     .sponsors-section {
       background: #fff;
       padding: 2.5rem 0;
@@ -236,15 +480,12 @@
       background: #fff;
       padding: 3rem 0;
     }
-
     .repos-title {
       font-weight: 700;
       color: #0b1a33;
       margin-bottom: .3rem;
     }
-
     .repo-carousel-wrapper { position: relative; }
-
     .repo-carousel {
       display: flex;
       gap: 18px;
@@ -254,7 +495,6 @@
       scroll-behavior: smooth;
     }
     .repo-carousel::-webkit-scrollbar { display: none; }
-
     .repo-card {
       min-width: 250px;
       max-width: 250px;
@@ -267,7 +507,6 @@
       transition: box-shadow .25s;
     }
     .repo-card:hover { box-shadow: 0 6px 20px rgba(0,0,0,.08); }
-
     .repo-card .card-head {
       background: #0b1a33;
       color: #fff;
@@ -336,9 +575,7 @@
     footer a { color: #8ab4f8; text-decoration: none; }
     footer a:hover { text-decoration: underline; }
 
-    /* ===== RESPONSIVE ===== */
     @media (max-width: 768px) {
-      .hero { padding: 2rem 0 1.5rem; }
       .icon-btn-card { padding: 1.5rem 1rem; }
     }
   </style>
@@ -346,36 +583,63 @@
 
 <body>
 
-<!-- ===== NAVBAR ===== -->
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-  <div class="container">
-    <a class="navbar-brand d-flex align-items-center gap-2" href="#">
-      <img src="img/ETI1.png" height="38" alt="ETI">
-      ETI Patagonia
+<!-- ===== HEADER (Estilo mejoraWEB_ETI + enlaces de la web actual) ===== -->
+<header class="eti-header">
+  <div class="eti-nav-pill">
+    <a href="#top" class="eti-brand">
+      <img src="img/logo-eti.png" onerror="this.onerror=null;this.src='img/ETI1.png';" alt="ETI Patagonia">
+      <span>ETI Patagonia</span>
     </a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-    <div class="collapse navbar-collapse" id="mainNavbar">
-      <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
-        <li class="nav-item"><a class="nav-link" href="https://github.com/ETI-PATAGONIA-AR/ETI-Patagonia---Quienes-SOMOS--" target="_blank"><i class="bi bi-link me-1"></i>Quiénes Somos</a></li>
-        <li class="nav-item"><a class="nav-link" href="https://github.com/ETI-PATAGONIA-AR" target="_blank"><i class="bi bi-link me-1"></i>Repositorios</a></li>
-        <li class="nav-item"><a class="nav-link" href="https://github.com/ETI-PATAGONIA-AR/Contacto" target="_blank"><i class="bi bi-link me-1"></i>Contacto</a></li>
-        <li class="nav-item"><a class="nav-link" href="https://eti-patagonia-ar.github.io/ETI-Patagonia-ARG/login.html" target="_blank"><i class="bi bi-link me-1"></i>Ingresar</a></li>
-      </ul>
+    <nav class="eti-nav-links">
+      <a href="https://github.com/ETI-PATAGONIA-AR/ETI-Patagonia---Quienes-SOMOS--" target="_blank" rel="noopener">Quiénes Somos</a>
+      <a href="https://github.com/ETI-PATAGONIA-AR" target="_blank" rel="noopener">Repositorios</a>
+      <a href="https://github.com/ETI-PATAGONIA-AR/Contacto" target="_blank" rel="noopener">Contacto</a>
+    </nav>
+    <div class="eti-nav-actions">
+      <a href="https://eti-patagonia-ar.github.io/ETI-Patagonia-ARG/login.html" target="_blank" rel="noopener" class="eti-btn-ingresar">
+        Ingresar <i class="bi bi-arrow-up-right"></i>
+      </a>
+      <button id="menuBtn" class="eti-menu-btn" aria-label="Menú">
+        <i class="bi bi-list fs-4"></i>
+      </button>
     </div>
   </div>
-</nav>
+  <div id="mobileMenu" class="eti-mobile-menu">
+    <a href="https://github.com/ETI-PATAGONIA-AR/ETI-Patagonia---Quienes-SOMOS--" target="_blank" rel="noopener">Quiénes Somos</a>
+    <a href="https://github.com/ETI-PATAGONIA-AR" target="_blank" rel="noopener">Repositorios</a>
+    <a href="https://github.com/ETI-PATAGONIA-AR/Contacto" target="_blank" rel="noopener">Contacto</a>
+    <a href="https://eti-patagonia-ar.github.io/ETI-Patagonia-ARG/login.html" target="_blank" rel="noopener">Ingresar</a>
+  </div>
+</header>
 
-<!-- ===== HERO (solo texto) ===== -->
-<section class="hero text-white text-center">
-  <div class="container position-relative">
-    <h1 class="fw-bold fs-2 mb-1">Espacio de Tecnología e Innovación</h1>
-    <p class="fs-5 mb-0 opacity-75">Proyectos · Aplicaciones · Arduino · Recursos Docentes · uPLC</p>
+<!-- ===== HERO (Primera capa con canvas de circuitos, sin métricas, sin botones extra y sin imagen duplicada) ===== -->
+<section id="top" class="eti-hero">
+  <canvas id="circuit"></canvas>
+  <div class="eti-hero-inner">
+    <div>
+    <p class="eti-kicker">
+      <span class="eti-kicker-dot"></span>ETI PATAGONIA <span class="eti-kicker-sub">/ Argentina</span>
+    </p>
+    <h1 class="eti-hero-title">
+      Espacio de<br>
+      <span class="outline-text">Tecnología</span><br>
+      e <span class="eti-lime">Innovación</span><span class="blink eti-lime">_</span>
+    </h1>
+    <p class="eti-rot-line">
+      Hacemos
+      <span class="rot"><span class="rot-inner" id="rotInner">
+        <span>Proyectos</span><span>Aplicaciones</span><span>Arduino</span><span>Recursos docentes</span><span>uPLC</span><span>Proyectos</span>
+      </span></span>
+    </p>
+    <p class="eti-hero-desc">Robótica educativa, electrónica práctica y programación de Arduino en una sola plataforma interactiva. El conocimiento tecnológico, abierto y al alcance de todos.</p>
+    </div>
+    <div class="eti-hero-logo-wrap">
+      <img class="eti-hero-logo" src="img/logo-eti.png" onerror="this.onerror=null;this.src='img/ETI_Patagonia.png';" alt="Logo ETI Patagonia">
+    </div>
   </div>
 </section>
 
-<!-- ===== LOGO GRANDE + ICONOS BOTONES ===== -->
+<!-- ===== LOGO GRANDE + ICONOS BOTONES (web actual) ===== -->
 <section class="logo-icons-section">
   <div class="container">
     <div class="row align-items-start g-5">
@@ -391,7 +655,7 @@
           <p>Si eres docente, estudiante, aficionado o profesional y quieres enseñar robótica educativa en el aula, programar tus Arduino en lenguaje visual de BLOQUES o lenguaje industrial de los PLC (LADDER), uPLC es lo que necesitas…</p>
           <span class="contacto"><i class="bi bi-envelope me-1"></i>contacto: prof.martintorres@educ.ar</span>
           <span class="descuento">— Descuentos especiales a Docentes, Escuelas e Instituciones Privadas —</span>
-          <div class="mt-3">
+          <div class="mt-3 w-100">
             <iframe src="https://www.youtube.com/embed/qlkqkO9H0I4?feature=oembed" width="100%" height="240" style="border-radius:12px;display:block;border:none;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen="" title="Presentacion uPLCv6 Blocks"></iframe>
           </div>
         </div>
@@ -478,6 +742,7 @@
     </div>
   </div>
 </section>
+
 <!-- CONTENIDO DESTACADO -->
 <section class="destacado-section">
   <div class="container">
@@ -508,6 +773,7 @@
     </div>
   </div>
 </section>
+
 <!-- SPONSORS -->
 <section class="sponsors-section">
   <div class="container text-center">
@@ -515,7 +781,7 @@
     <div class="row align-items-center justify-content-center g-4">
       <div class="col-6 col-md-3 col-lg-2">
         <div class="sponsor-item">
-          <a href="prof.martintorres@educ.ar" target="_blank" title="TORRES O&S">
+          <a href="mailto:prof.martintorres@educ.ar" title="TORRES O&S">
             <img src="img/TORRES_LOGO.png" alt="TORRES O&S">
           </a>
         </div>
@@ -531,13 +797,6 @@
         <div class="sponsor-item">
           <a href="https://www.facebook.com/IvanElectric90/" target="_blank" title="IvanELECTRIC">
             <img src="img/ivan_ELECTRIC.png" alt="IvanELECTRIC">
-          </a>
-        </div>
-      </div>
-      <div class="col-6 col-md-3 col-lg-2">
-        <div class="sponsor-item">
-          <a href="#" target="_blank" title="Sponsor">
-            <img src="" alt="Sponsor">
           </a>
         </div>
       </div>
@@ -582,6 +841,125 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
+/* Menú móvil del header */
+const menuBtn = document.getElementById('menuBtn');
+const mobileMenu = document.getElementById('mobileMenu');
+if (menuBtn && mobileMenu) {
+  menuBtn.addEventListener('click', () => mobileMenu.classList.toggle('show'));
+  mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => mobileMenu.classList.remove('show')));
+}
+
+/* Palabra rotativa del hero */
+const rot = document.getElementById('rotInner');
+if (rot) {
+  const n = rot.children.length;
+  let idx = 0;
+  setInterval(() => {
+    idx++;
+    rot.style.transition = 'transform .55s cubic-bezier(.7,0,.2,1)';
+    rot.style.transform = `translateY(-${idx * 1.25}em)`;
+    if (idx === n - 1) {
+      setTimeout(() => { rot.style.transition = 'none'; rot.style.transform = 'translateY(0)'; idx = 0; }, 600);
+    }
+  }, 2200);
+}
+
+/* Circuito animado del hero */
+(function () {
+  const cv = document.getElementById('circuit');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const G = 44;
+  let W, H, paths = [], raf;
+
+  function build() {
+    const r = cv.getBoundingClientRect();
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cols = Math.floor(W / G), rows = Math.floor(H / G);
+    const count = Math.max(10, Math.floor(cols * rows / 38));
+    paths = [];
+    for (let k = 0; k < count; k++) {
+      let x = Math.floor(Math.random() * cols), y = Math.floor(Math.random() * rows);
+      const pts = [[x * G, y * G]];
+      let dir = Math.floor(Math.random() * 4);
+      const dx = [1, 0, -1, 0], dy = [0, 1, 0, -1];
+      const steps = 5 + Math.floor(Math.random() * 8);
+      for (let s = 0; s < steps; s++) {
+        if (Math.random() < .5) dir = (dir + (Math.random() < .5 ? 1 : 3)) % 4;
+        const len = 1 + Math.floor(Math.random() * 3);
+        x = Math.max(0, Math.min(cols, x + dx[dir] * len));
+        y = Math.max(0, Math.min(rows, y + dy[dir] * len));
+        const last = pts[pts.length - 1];
+        if (last[0] !== x * G || last[1] !== y * G) pts.push([x * G, y * G]);
+      }
+      if (pts.length < 3) continue;
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      paths.push({ pts, cum, total: cum[cum.length - 1], t: Math.random() * cum[cum.length - 1], v: 60 + Math.random() * 90 });
+    }
+  }
+
+  function pointAt(p, d) {
+    for (let i = 1; i < p.pts.length; i++) {
+      if (d <= p.cum[i]) {
+        const f = (d - p.cum[i - 1]) / (p.cum[i] - p.cum[i - 1]);
+        return [p.pts[i - 1][0] + (p.pts[i][0] - p.pts[i - 1][0]) * f, p.pts[i - 1][1] + (p.pts[i][1] - p.pts[i - 1][1]) * f];
+      }
+    }
+    return p.pts[p.pts.length - 1];
+  }
+
+  function drawStatic() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,.09)'; ctx.fillStyle = 'rgba(255,255,255,.14)';
+    paths.forEach(p => {
+      ctx.beginPath(); ctx.moveTo(p.pts[0][0], p.pts[0][1]);
+      for (let i = 1; i < p.pts.length; i++) ctx.lineTo(p.pts[i][0], p.pts[i][1]);
+      ctx.stroke();
+      [p.pts[0], p.pts[p.pts.length - 1]].forEach(q => { ctx.beginPath(); ctx.arc(q[0], q[1], 3.5, 0, 7); ctx.fill(); });
+    });
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    drawStatic();
+    ctx.lineCap = 'round';
+    paths.forEach(p => {
+      p.t += p.v * dt;
+      if (p.t > p.total + 90) p.t = -20;
+      const tail = 90, steps = 14;
+      for (let s = 0; s < steps; s++) {
+        const d0 = p.t - tail * (s + 1) / steps, d1 = p.t - tail * s / steps;
+        if (d1 < 0 || d0 > p.total) continue;
+        const a = pointAt(p, Math.max(0, d0)), b = pointAt(p, Math.min(p.total, d1));
+        ctx.strokeStyle = `rgba(198,255,61,${(1 - s / steps) * .9})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+      if (p.t >= 0 && p.t <= p.total) {
+        const h = pointAt(p, p.t);
+        ctx.fillStyle = '#c6ff3d'; ctx.beginPath(); ctx.arc(h[0], h[1], 3.5, 0, 7); ctx.fill();
+      }
+    });
+    raf = requestAnimationFrame(frame);
+  }
+
+  function start() {
+    cancelAnimationFrame(raf);
+    build();
+    if (reduce) drawStatic(); else { last = performance.now(); raf = requestAnimationFrame(frame); }
+  }
+  start();
+  let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(start, 200); });
+  new IntersectionObserver(es => { es.forEach(e => { if (!reduce) { if (e.isIntersecting) { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); } else cancelAnimationFrame(raf); } }); }).observe(cv);
+})();
+
+/* Carrusel de repositorios (web actual) */
 fetch("https://api.github.com/users/ETI-PATAGONIA-AR/repos")
   .then(r => r.json())
   .then(repos => {
